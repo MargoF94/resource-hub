@@ -2,7 +2,7 @@
 import { $, $$, esc, ic, newId, fmtSize, fmtDate, fmtDateTime, initials, byteLength, store, session } from './util.js';
 import { GitHubBackend, MANIFEST, SEARCH_INDEX, PAGES_DIR } from './github.js';
 import { DemoBackend } from './demo.js';
-import { importEntries, entriesFromFileList, entriesFromDataTransfer, toReader, restyleReader, withBase, extractText } from './importer.js';
+import { importEntries, entriesFromFileList, entriesFromDataTransfer, toReader, restyleReader, withBase, extractText, cleanTitle } from './importer.js';
 import { KINDS, STATUS_KEYS, kindOf, statusText, colorsFor, detectLink, titleFromUrl, fetchOEmbed, fallbackThumb, embedUrl, urlAt, parseTime, fmtTime, linkText } from './links.js';
 import { renderMarkdown } from './markdown.js';
 import { serializeDoc, foldData, unfoldData, normalizeLinkUrl, Picker } from './editor.js';
@@ -254,7 +254,14 @@ function start(manifest) {
 /* ================================================================== */
 function route() {
   if (!S.backend) return;
-  const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  let hash = location.hash.replace(/^#\/?/, '');
+  let clip = null;
+  if (/^add([?&]|$)/.test(hash)) {   // sent by the bookmarklet: #/add?url=…&title=…
+    clip = new URLSearchParams(hash.slice(4));
+    history.replaceState(null, '', location.pathname + location.search + '#/');
+    hash = '';
+  }
+  const [a, b] = hash.split('/');
   const id = b && decodeURIComponent(b);
   if (S.edit && !(a === 'p' && id === S.edit.id) && !leaveEdit()) {
     history.replaceState(null, '', '#/p/' + encodeURIComponent(S.edit.id));
@@ -276,6 +283,7 @@ function route() {
   render();
   $('#main').scrollTop = 0;
   closeMobileSide();
+  if (clip) openClip(clip);
 }
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 const openPage = (id) => go('#/p/' + encodeURIComponent(id));
@@ -1481,7 +1489,7 @@ $('#editForm').addEventListener('submit', async (e) => {
 /* ================================================================== */
 const U = { res: null, replace: null, attachTo: null, pv: 'original', seq: 0, kind: 'html', link: null, linkSeq: 0, titleDirty: false, descDirty: false };
 
-function openUpload({ parent, replace, attachTo, entries, kind, url } = {}) {
+function openUpload({ parent, replace, attachTo, entries, kind, url, clip } = {}) {
   if (!S.backend) return;
   Object.assign(U, { res: null, replace: replace || null, attachTo: attachTo || null, pv: 'original', link: null, titleDirty: false, descDirty: false });
   const fixed = replace || attachTo;
@@ -1506,8 +1514,47 @@ function openUpload({ parent, replace, attachTo, entries, kind, url } = {}) {
   setKind(fixed ? 'html' : (kind || 'html'));
   $('#uploadScrim').classList.add('open');
   if (entries) processEntries(entries);
-  if (url) { $('#lUrl').value = url; onLinkInput(); }
-  else if (U.kind === 'link') setTimeout(() => $('#lUrl').focus(), 30);
+  U.clip = clip || null;
+  if (url) {
+    $('#lUrl').value = url;
+    if (clip) {   // what the bookmarklet read from the page; the user still reviews and saves
+      $('#lTitle').value = clip.title; U.titleDirty = !!clip.title;
+      $('#lDesc').value = clip.desc; U.descDirty = !!clip.desc;
+      $('#lNotes').value = clip.notes;
+    }
+    onLinkInput();
+    if (clip?.image && U.link && !U.link.thumb) { U.link.thumb = clip.image; updateLinkPreview(); }
+  } else if (U.kind === 'link') setTimeout(() => $('#lUrl').focus(), 30);
+}
+
+/* ---------- bookmarklet ("Save to Resource Hub" in the bookmarks bar) ---------- */
+// It runs on the visited page, reads title / description / preview image / selected text, and opens
+// #/add?… here. Nothing is saved until the user clicks "Add link" in the dialog.
+function bookmarkletCode() {
+  const app = location.origin + location.pathname;
+  const js = `(()=>{const d=document,m=n=>(d.querySelector('meta[property="'+n+'"],meta[name="'+n+'"]')||{}).content||'';`
+    + `let s='';try{s=String(getSelection()).trim().slice(0,4000)}catch(e){}`
+    + `const p=new URLSearchParams({url:location.href,title:(m('og:title')||d.title||'').slice(0,300),desc:(m('og:description')||m('description')).slice(0,1000),sel:s,popup:'1'});`
+    + `try{const i=m('og:image')||m('twitter:image');if(i)p.set('image',new URL(i,location.href).href)}catch(e){}`
+    + `open(${JSON.stringify(app)}+'\\x23/add?'+p,'rh-add','noopener,popup,width=880,height=880')})()`;
+  return 'javascript:' + js.replace(/%/g, '%25');
+}
+function openClip(q) {
+  const url = (q.get('url') || '').trim();
+  if (!/^https?:\/\//i.test(url)) { toast('The bookmarklet sent no web address', true); return; }
+  const one = (s, max) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const sel = String(q.get('sel') || '').trim().slice(0, 4000);
+  const image = q.get('image') || '';
+  openUpload({
+    kind: 'link', url,
+    clip: {
+      title: cleanTitle(one(q.get('title'), 300)),
+      desc: one(q.get('desc'), 1000),
+      notes: sel ? sel.split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => '> ' + l).join('\n') : '',
+      image: /^https?:\/\//i.test(image) ? image : '',
+      popup: q.get('popup') === '1',
+    },
+  });
 }
 function setKind(k) {
   U.kind = k;
@@ -1650,8 +1697,9 @@ function detectCard(info, state) {
     const how = state === 'loading' ? 'Looking up the title…' : state === 'ok' ? `Title, channel and thumbnail were filled in from ${esc(info.provider)}'s public oEmbed service.` : `${esc(info.provider)} didn't return details (private or removed video?). Fill in the title yourself.`;
     return `<div class="detect">${ic(state === 'fail' ? 'warn' : 'check')}<div><b>${esc(info.provider)} video · can play inside the hub</b><small>${how}</small></div></div>`;
   }
-  if (info.internal) return `<div class="detect">${ic('lock')}<div><b>Internal link (${esc(info.domain)})</b><small>Nothing is fetched from this address, so private URLs never leave your browser. The title is guessed from the URL; edit it if needed.</small></div></div>`;
-  return `<div class="detect">${ic('info')}<div><b>Web page (${esc(info.domain)}) · shown as a preview card</b><small>Browsers don't let the hub read other sites, so add a title and description yourself. You can attach a saved HTML copy later.</small></div></div>`;
+  const fromPage = U.clip ? 'The bookmarklet read the title and description from the page; check them before adding.' : '';
+  if (info.internal) return `<div class="detect">${ic('lock')}<div><b>Internal link (${esc(info.domain)})</b><small>Nothing is fetched from this address, so private URLs never leave your browser. ${fromPage || 'The title is guessed from the URL; edit it if needed.'}</small></div></div>`;
+  return `<div class="detect">${ic('info')}<div><b>Web page (${esc(info.domain)}) · shown as a preview card</b><small>${fromPage || "Browsers don't let the hub read other sites, so add a title and description yourself."} You can attach a saved HTML copy later.</small></div></div>`;
 }
 async function onLinkInput() {
   const raw = $('#lUrl').value.trim();
@@ -1748,6 +1796,8 @@ async function saveLink() {
     $('#uploadScrim').classList.remove('open');
     openPage(id);
     toast('Link added');
+    // Opened by the bookmarklet: close the small window (if the browser refuses, the new link stays open).
+    if (U.clip?.popup) setTimeout(() => window.close(), 1200);
   } catch (e) { fail(e); restoreForm(); }
 }
 
@@ -1891,7 +1941,13 @@ $('#settingsBtn').onclick = () => {
     ? '<dt>Mode</dt><dd>Demo (in memory, not saved)</dd>'
     : `<dt>Repository</dt><dd>${esc(be.label)}</dd><dt>Branch</dt><dd>${esc(be.branch)}</dd><dt>Signed in as</dt><dd>@${esc(S.me.login)}</dd><dt>Token</dt><dd>${tokenWhere}</dd>`;
   $('#sView').value = S.prefs.defaultView;
+  $('#bmLink').href = bookmarkletCode();
   $('#settingsScrim').classList.add('open');
+};
+$('#bmLink').onclick = (e) => { e.preventDefault(); toast('Drag this button to your bookmarks bar'); };
+$('#bmCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(bookmarkletCode()); toast('Bookmarklet code copied'); }
+  catch { toast('Copying was blocked. Right-click the button and copy the link address instead.', true); }
 };
 $('#sView').onchange = (e) => { S.prefs.defaultView = e.target.value; store.set(K.prefs, S.prefs); S.mode = e.target.value; if (S.view === 'page') render(); };
 $('#sSwitch').onclick = () => showConnect();

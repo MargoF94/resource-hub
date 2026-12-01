@@ -16,7 +16,7 @@ and read with a personal access token. There's no server.
   - Each link page has Markdown **notes**, plus **key moments** (clickable timestamps) for videos, **highlights** for articles, or **how-to steps** for tools.
   - Links also have a status (to watch/read → done), an "Up next" list on the home page, and an optional attached **saved HTML copy**.
   - Set your own **thumbnail** for any link: upload, paste (Ctrl+V) or drop an image, or use an image address. Thumbnails also show in the home lists.
-  - Paste a URL anywhere in the app to add it.
+  - Paste a URL anywhere in the app to add it, or use the **Save to Resource Hub** bookmarklet (below) on any website.
 
 Try it without GitHub: open the app and click **Try the demo without GitHub**.
 
@@ -44,6 +44,13 @@ Try it without GitHub: open the app and click **Try the demo without GitHub**.
 ### 3. Connect
 Open the app, enter `<you>/resource-hub-content`, branch `main`, and the token, then **Connect**.
 For an empty repository, click **Initialize repository**. That creates `manifest.json`, `search-index.json` and a README.
+
+## Saving links from any website (bookmarklet)
+Open **Settings** in the app and drag **Save to Resource Hub** to your bookmarks bar (or click **Copy code** and paste it
+as a bookmark's URL). On any page, click the bookmark: a small Resource Hub window opens with **Add resource → Link**
+filled in from the page (title, description, preview image as the thumbnail, and any text you selected as a quote in
+the notes). Check it and click **Add link**; the window closes itself. Nothing is saved without that click.
+If the token isn't remembered on this device, connect first; the dialog opens right after.
 
 ## Saving pages
 - **Best:** install the [SingleFile](https://github.com/gildas-lormeau/SingleFile) browser extension and save the page with it. You get one `.html` file with everything inside.

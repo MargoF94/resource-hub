@@ -69,7 +69,11 @@ paste-a-URL-anywhere, light/dark theme, demo mode.
 Added Dec 1, 2026: page editor (Visual + HTML tabs, Remove blocks), resizable sidebar (`rh.sideWidth` in localStorage),
 sticky page header that shows the title once it scrolls away, new Reader/Clean-article style (light + dark, CJK-friendly),
 custom link thumbnails (`cover` on the node, image file in `pages/`), thumbnails in home/list rows.
-Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable).
+Bookmarklet (Settings → "Save to Resource Hub"): `bookmarkletCode()` builds it from the app's own URL; it opens
+`#/add?url=&title=&desc=&image=&sel=&popup=1`, which `route()` turns into a prefilled Add link dialog (`openClip()`).
+The route only pre-fills; saving always needs the user's click (any site can open that URL).
+Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable); capturing a page's
+HTML from the bookmarklet (SingleFile needs extension privileges and is blocked by strict CSP such as Confluence's).
 
 Designed in `design/architecture.md` but **not implemented** (candidates for next work):
 - MiniSearch for ranked full-text search (currently plain substring matching in `doSearch()` in `main.js`).

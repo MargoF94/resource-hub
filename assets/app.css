@@ -191,6 +191,9 @@ code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;b
 .choice b{display:block;font-weight:500}
 .choice small{color:var(--text-muted)}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0}
+.bm-help{margin:0 0 10px;font-size:13px;color:var(--text-subtle);line-height:1.5}
+.bm-row{display:flex;gap:8px;flex-wrap:wrap}
+#bmLink{cursor:grab;text-decoration:none}
 .check input{margin-top:3px}
 .filecard{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-bottom:14px}
 .filecard .t{flex:1;min-width:0}
