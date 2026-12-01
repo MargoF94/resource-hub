@@ -72,8 +72,10 @@ custom link thumbnails (`cover` on the node, image file in `pages/`), thumbnails
 Bookmarklet (Settings → "Save to Resource Hub"): `bookmarkletCode()` builds it from the app's own URL; it opens
 `#/add?url=&title=&desc=&image=&sel=&popup=1`, which `route()` turns into a prefilled Add link dialog (`openClip()`).
 The route only pre-fills; saving always needs the user's click (any site can open that URL).
-Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable); capturing a page's
-HTML from the bookmarklet (SingleFile needs extension privileges and is blocked by strict CSP such as Confluence's).
+Decided (Dec 1, 2026): the bookmarklet only adds links. The user doesn't want HTML capture from it (SingleFile needs
+extension privileges and strict CSP such as Confluence's blocks it) or a SingleFile-to-GitHub "inbox"; pages are
+still saved with the SingleFile extension and uploaded through Add resource.
+Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable).
 
 Designed in `design/architecture.md` but **not implemented** (candidates for next work):
 - MiniSearch for ranked full-text search (currently plain substring matching in `doSearch()` in `main.js`).
