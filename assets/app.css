@@ -270,11 +270,11 @@ a.btn{text-decoration:none;color:inherit}
 
 /* ---- add resource: type switch + link form ---- */
 .kind-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
-.kind{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--border-strong);border-radius:8px;padding:12px 14px;background:var(--bg);cursor:pointer}
-.kind .thumb{width:36px;height:36px}
-.kind b{display:block;margin-bottom:2px}
-.kind small{color:var(--text-muted);font-size:12px}
-.kind.on{border-color:var(--brand);background:var(--bg-selected);box-shadow:inset 0 0 0 1px var(--brand)}
+.kind-switch .kind{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--border-strong);border-radius:8px;padding:12px 14px;background:var(--bg);cursor:pointer}
+.kind-switch .kind .thumb{width:36px;height:36px}
+.kind-switch .kind b{display:block;margin-bottom:2px}
+.kind-switch .kind small{color:var(--text-muted);font-size:12px}
+.kind-switch .kind.on{border-color:var(--brand);background:var(--bg-selected);box-shadow:inset 0 0 0 1px var(--brand)}
 .url-input{position:relative}
 .url-input svg{position:absolute;left:11px;top:12px;color:var(--text-muted)}
 .field .url-input input{padding-left:34px;height:40px;font-size:15px}
