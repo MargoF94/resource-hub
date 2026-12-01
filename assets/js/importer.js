@@ -288,7 +288,7 @@ export function analyze(html) {
 /* ------------------------------------------------------------------ */
 const ARTICLE_SELECTORS = ['.ak-renderer-document', '#main-content article', '#main-content', '.wiki-content', 'article', 'main', '[role=main]', '#content', '.content', '.post', '.entry-content'];
 
-function findArticle(doc) {
+export function findArticle(doc) {
   for (const s of ARTICLE_SELECTORS) {
     const el = doc.querySelector(s);
     if (el && el.textContent.trim().length > 150) return el;
@@ -298,8 +298,8 @@ function findArticle(doc) {
 
 // Stylesheet of Reader view and of "Clean article" pages. Follows the system light/dark setting like the hub.
 // Clean articles keep a copy of it in the stored file; restyleReader() swaps in the current one when shown.
-export const READER_CSS = `:root{color-scheme:light dark;--bg:#fff;--text:#2c3e5d;--heading:#172b4d;--muted:#626f86;--border:#dcdfe4;--sunken:#f7f8f9;--code:#f1f2f4;--link:#0c66e4;--link-line:rgba(12,102,228,.35);--link-bg:#e9f2ff;--mark:#fff59d}
-@media (prefers-color-scheme:dark){:root{--bg:#1d2125;--text:#dee4ea;--heading:#f1f2f4;--muted:#9fadbc;--border:#38414a;--sunken:#22272b;--code:#2c333a;--link:#579dff;--link-line:rgba(87,157,255,.4);--link-bg:#1c2b41;--mark:#5c4b00}}
+export const READER_CSS = `:root{color-scheme:light dark;--bg:#fff;--text:#2c3e5d;--heading:#172b4d;--muted:#626f86;--border:#dcdfe4;--sunken:#f7f8f9;--code:#f1f2f4;--link:#0c66e4;--link-line:rgba(12,102,228,.35);--link-bg:#e9f2ff;--mark:#fff59d;--info:#0c66e4;--info-bg:#e9f2ff;--note:#6e5dc6;--note-bg:#f3f0ff;--ok:#22a06b;--ok-bg:#dcfff1;--warn:#cf9f02;--warn-bg:#fff7d6;--err:#c9372c;--err-bg:#ffeceb}
+@media (prefers-color-scheme:dark){:root{--bg:#1d2125;--text:#dee4ea;--heading:#f1f2f4;--muted:#9fadbc;--border:#38414a;--sunken:#22272b;--code:#2c333a;--link:#579dff;--link-line:rgba(87,157,255,.4);--link-bg:#1c2b41;--mark:#5c4b00;--info:#579dff;--info-bg:#1c2b41;--note:#9f8fef;--note-bg:#2b273f;--ok:#4bce97;--ok-bg:#164b35;--warn:#f5cd47;--warn-bg:#533f04;--err:#f87168;--err-bg:#5d1f1a}}
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,"Helvetica Neue","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,"Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;line-break:strict;overflow-wrap:break-word}
 article{max-width:48em;margin:0 auto;padding:40px 36px 80px}
@@ -332,6 +332,10 @@ pre{background:var(--code);border:1px solid var(--border);border-radius:8px;padd
 pre code{background:none;padding:0;font-size:1em}
 hr{border:0;border-top:1px solid var(--border);margin:2.5em 0}
 mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 .1em}
+aside{--tone:var(--info);--tone-bg:var(--info-bg);margin:1.4em 0;padding:.75em 1.1em;border-left:4px solid var(--tone);background:var(--tone-bg);border-radius:0 8px 8px 0}
+aside>:last-child{margin-bottom:0}aside>:first-child{margin-top:0}
+aside[data-tone=note]{--tone:var(--note);--tone-bg:var(--note-bg)}aside[data-tone=success]{--tone:var(--ok);--tone-bg:var(--ok-bg)}
+aside[data-tone=warning]{--tone:var(--warn);--tone-bg:var(--warn-bg)}aside[data-tone=error]{--tone:var(--err);--tone-bg:var(--err-bg)}
 @media (max-width:640px){body{font-size:15px}article{padding:24px 18px 60px}}`;
 // The stylesheet clean articles were saved with before Dec 2026; recognized so they get the current one.
 const LEGACY_READER_CSS = `body{margin:0;background:#fff;color:#172b4d;font:16px/1.7 -apple-system,"Segoe UI",system-ui,Roboto,"Hiragino Sans","Yu Gothic UI",sans-serif}
@@ -343,6 +347,8 @@ blockquote{margin:1em 0;padding:4px 16px;border-left:3px solid #0c66e4;color:#44
 code,pre{font-family:ui-monospace,Consolas,monospace;background:#f1f2f4;border-radius:4px}code{padding:1px 5px;font-size:.9em}pre{padding:12px;overflow:auto}pre code{padding:0;background:none}
 a{color:#0c66e4}hr{border:0;border-top:1px solid #dcdfe4;margin:2em 0}`;
 const readerStyle = () => `<style data-rh-reader>${READER_CSS}</style>`;
+/** A Reader document around already cleaned article HTML. */
+export const wrapReader = (inner) => `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank">${readerStyle()}</head><body><article>${inner}</article></body></html>`;
 
 /** Replaces the Reader stylesheet stored in a clean article with the current one. Other pages are returned unchanged. */
 export function restyleReader(html) {
@@ -390,6 +396,7 @@ export function tidyArticle(root) {
   root.querySelectorAll('p').forEach((el) => { if (el.isConnected && isBlank(el)) el.remove(); });
 }
 
+/** Simple, synchronous Reader conversion (keeps tags, drops all styling). See toReaderAsync() in reader.js. */
 export function toReader(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const root = findArticle(doc);
@@ -399,7 +406,7 @@ export function toReader(html) {
     for (const a of [...e.attributes]) if (/^on/i.test(a.name)) e.removeAttribute(a.name);
   });
   tidyArticle(root);
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank">${readerStyle()}</head><body><article>${root.innerHTML}</article></body></html>`;
+  return wrapReader(root.innerHTML);
 }
 
 export function extractText(html, doc) {

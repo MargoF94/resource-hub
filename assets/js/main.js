@@ -2,9 +2,10 @@
 import { $, $$, esc, ic, newId, fmtSize, fmtDate, fmtDateTime, initials, byteLength, store, session } from './util.js';
 import { GitHubBackend, MANIFEST, SEARCH_INDEX, PAGES_DIR } from './github.js';
 import { DemoBackend } from './demo.js';
-import { importEntries, entriesFromFileList, entriesFromDataTransfer, toReader, restyleReader, withBase, extractText, cleanTitle } from './importer.js';
+import { importEntries, entriesFromFileList, entriesFromDataTransfer, restyleReader, withBase, extractText, cleanTitle } from './importer.js';
 import { KINDS, STATUS_KEYS, kindOf, statusText, colorsFor, detectLink, titleFromUrl, fetchOEmbed, fallbackThumb, embedUrl, urlAt, parseTime, fmtTime, linkText } from './links.js';
 import { renderMarkdown } from './markdown.js';
+import { toReaderAsync } from './reader.js';
 import { serializeDoc, foldData, unfoldData, normalizeLinkUrl, Picker } from './editor.js';
 
 const K = { config: 'rh.config', token: 'rh.token', starred: 'rh.starred', recent: 'rh.recent', expanded: 'rh.expanded', prefs: 'rh.prefs', opens: 'rh.opens', side: 'rh.sideWidth' };
@@ -244,7 +245,7 @@ function start(manifest) {
   $('#repoName').textContent = demo ? 'Demo mode (not saved)' : S.backend.label;
   $('#repoPill .dot').style.background = demo ? '#ff8b00' : '';
   const av = $('#avatar');
-  av.title = '@' + S.me.login;
+  av.title = `@${S.me.login} · Settings`;
   av.innerHTML = S.me.avatar ? `<img src="${esc(S.me.avatar)}" alt="">` : esc(initials(S.me.name));
   route();
 }
@@ -580,8 +581,16 @@ async function loadFrame() {
     f.srcdoc = `<p style="font:14px system-ui,sans-serif;color:#c9372c;padding:40px">The file <code>${esc(n.file)}</code> was not found in the repository.</p>`;
     return;
   }
+  let doc;
+  if (n.importMode === 'clean') doc = withBase(restyleReader(html));   // already an article
+  else if (S.mode === 'reader') {
+    const key = `reader:${n.file}@${(n.type === 'page' && S.version?.sha) || n.copiedAt || n.updatedAt}`;
+    if (!S.cache.has(key)) S.cache.set(key, toReaderAsync(html));
+    try { setBusy(1); doc = await S.cache.get(key); } finally { setBusy(-1); }
+    if (seq !== frameSeq || !document.contains(f)) return;
+  } else doc = withBase(html);
   f.onload = () => { fitFrame(f); wireAnchors(f); setTimeout(() => fitFrame(f), 700); };
-  f.srcdoc = S.mode === 'reader' ? toReader(html) : withBase(n.importMode === 'clean' ? restyleReader(html) : html);
+  f.srcdoc = doc;
 }
 // `shrink` measures from the minimum height so the frame can also get shorter (after edits).
 function fitFrame(f, shrink = false) {
@@ -1487,7 +1496,7 @@ $('#editForm').addEventListener('submit', async (e) => {
 /* ================================================================== */
 /* Add resource dialog                                                 */
 /* ================================================================== */
-const U = { res: null, replace: null, attachTo: null, pv: 'original', seq: 0, kind: 'html', link: null, linkSeq: 0, titleDirty: false, descDirty: false };
+const U = { res: null, replace: null, attachTo: null, pv: 'original', pvSeq: 0, clean: null, seq: 0, kind: 'html', link: null, linkSeq: 0, titleDirty: false, descDirty: false };
 
 function openUpload({ parent, replace, attachTo, entries, kind, url, clip } = {}) {
   if (!S.backend) return;
@@ -1636,11 +1645,17 @@ function updateCommitMsg() {
 $('#fTitle').addEventListener('input', updateCommitMsg);
 $$('[data-pv]').forEach((b) => { b.onclick = () => { U.pv = b.dataset.pv; $$('[data-pv]').forEach((x) => x.classList.toggle('on', x === b)); showPreview(); }; });
 $$('input[name=mode]').forEach((r) => { r.onchange = () => { U.pv = r.value === 'clean' ? 'reader' : 'original'; $$('[data-pv]').forEach((x) => x.classList.toggle('on', x.dataset.pv === U.pv)); showPreview(); }; });
-function showPreview() {
+async function showPreview() {
   if (!U.res) return;
+  const seq = ++U.pvSeq; const res = U.res;
   const f = $('#pvFrame'); f.hidden = false; $('#pvPh').hidden = true;
-  f.srcdoc = U.pv === 'reader' ? toReader(U.res.html) : withBase(U.res.html);
   $('#pvLabel').textContent = `Preview · ${U.pv === 'reader' ? 'Reader (article only)' : 'Original as saved'} · scripts blocked`;
+  if (U.pv !== 'reader') { f.srcdoc = withBase(res.html); return; }
+  f.srcdoc = '<p style="font:14px system-ui,sans-serif;color:#626f86;padding:40px;text-align:center">Preparing the article…</p>';
+  U.clean ||= { res: null, html: null };
+  if (U.clean.res !== res) U.clean = { res, html: toReaderAsync(res.html) };   // reused when uploading
+  const html = await U.clean.html;
+  if (seq === U.pvSeq && U.res === res && U.pv === 'reader') f.srcdoc = html;
 }
 
 // File pickers and the drop zone.
@@ -1806,7 +1821,12 @@ $('#doUpload').onclick = async () => {
   const res = U.res; if (!res) return;
   const mode = $('input[name=mode]:checked').value;
   const allowScripts = $('#fScripts').checked;
-  const html = mode === 'clean' ? toReader(res.html) : res.html;
+  let html = res.html;
+  if (mode === 'clean') {
+    $('#doUpload').disabled = true;
+    if (U.clean?.res !== res) U.clean = { res, html: toReaderAsync(res.html) };
+    try { setBusy(1); html = await U.clean.html; } finally { setBusy(-1); }
+  }
   const text = res.text.slice(0, MAX_TEXT);
   const now = new Date().toISOString();
   const step = progress(['Preparing the page', `Committing page, manifest and search index (${fmtSize(byteLength(html))})`, 'Updating the sidebar']);
@@ -1934,6 +1954,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { $$('.scrim.open').forEach((s) => s.classList.remove('open')); $('#menu').classList.remove('open'); }
 });
 
+$('#avatar').onclick = () => $('#settingsBtn').click();
 $('#settingsBtn').onclick = () => {
   const be = S.backend;
   const tokenWhere = store.get(K.token) ? 'Remembered on this device' : 'This tab only';

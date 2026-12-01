@@ -5,7 +5,7 @@ and read it later. The app runs on **GitHub Pages**. Your pages are stored in a 
 and read with a personal access token. There's no server.
 
 - Upload a **SingleFile** `.html`, a **.zip**, or an **`.html` + `_files` folder**. Local images, CSS and fonts are inlined into one self-contained file.
-- **Original** view (exactly as saved) or **Reader** view (article only, site menus removed, easy-to-read typography that follows your light/dark setting).
+- **Original** view (exactly as saved) or **Reader** view (article only, site menus removed, easy-to-read typography that follows your light/dark setting). Headings, bold, code and note/warning panels are kept even when a site draws them only with CSS. "Clean article only" uploads use the same conversion.
 - **Edit** saved pages in place: fix text, add headings, lists, links and highlights, delete clutter (menus, ads, banners) with **Remove blocks**, or edit the **HTML** source. Each save is a new version.
 - Folder tree: drag an item onto the top or bottom edge of another to reorder, onto the middle to move it inside. Star, recent, and full-text search.
 - The sidebar can be resized (drag its edge; double-click to reset), and the page header stays visible while you scroll.

@@ -173,6 +173,11 @@ Home gets an **Up next** card (links that are *to watch/read* or *in progress*).
 * **HTML** tab: the raw source in a textarea. Long base64 data URIs are folded into `[[rh-data N · type · size]]` placeholders
   and restored on save, so SingleFile pages stay readable.
 * Save = one commit (page file, manifest `updatedAt`/`size`, search index), so the previous version stays in History.
+* Reader conversion (`toReaderAsync`, reader.js): the page is laid out in an invisible frame (`sandbox="allow-same-origin"`,
+  no scripts) and the article is rebuilt from computed styles: blocks shown clearly larger than the body text become
+  `h2`–`h4`, `role="heading"` is honoured, bold/italic/monospace/struck/highlighted runs become tags, note/warning panels
+  become `<aside data-tone>`, open shadow roots are read through their slots, hidden UI (tooltips, screen-reader text,
+  menus) is dropped. If most of the text would be lost it falls back to the tag-only `toReader()`.
 * Clean articles carry the Reader stylesheet inside the file. `restyleReader()` swaps in the current stylesheet when one is
   shown or opened in the editor, so style updates reach pages uploaded earlier.
 
