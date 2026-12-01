@@ -311,7 +311,9 @@ ul,ol{margin:0 0 1.1em;padding-left:1.6em}
 li{margin:.4em 0;padding-left:.25em}
 li>ul,li>ol{margin:.4em 0 0}
 li::marker{color:var(--heading)}
-li>p{margin:0}
+li>p{margin:0 0 .4em}
+li>:first-child{margin-top:0}li>:last-child{margin-bottom:0}
+p:empty{display:none}
 strong,b{color:var(--heading);font-weight:700}
 a{color:var(--link);text-decoration:underline;text-decoration-color:var(--link-line);text-decoration-thickness:1px;text-underline-offset:.22em;border-radius:3px}
 a:hover{text-decoration-color:currentColor;background:var(--link-bg)}
@@ -345,8 +347,47 @@ const readerStyle = () => `<style data-rh-reader>${READER_CSS}</style>`;
 /** Replaces the Reader stylesheet stored in a clean article with the current one. Other pages are returned unchanged. */
 export function restyleReader(html) {
   const legacy = `<style>${LEGACY_READER_CSS}</style>`;
-  if (html.includes(legacy)) return html.replace(legacy, readerStyle);
-  return html.replace(/<style data-rh-reader(?:="")?>[\s\S]*?<\/style>/, readerStyle);
+  const current = /<style data-rh-reader(?:="")?>[\s\S]*?<\/style>/;
+  let out;
+  if (html.includes(legacy)) out = html.replace(legacy, readerStyle);
+  else if (current.test(html)) out = html.replace(current, readerStyle);
+  else return html;
+  // Older clean articles were saved before tidyArticle() existed.
+  const doc = new DOMParser().parseFromString(out, 'text/html');
+  tidyArticle(doc.querySelector('body > article') || doc.body);
+  return '<!DOCTYPE html>' + doc.documentElement.outerHTML;
+}
+
+/* ---------- tidying article markup for reading ---------- */
+const MEDIA = 'img,svg,video,audio,iframe,canvas,table,hr,picture,object,embed,math';
+const isBlankText = (t) => !t.replace(/[\s\u00a0\u200b-\u200d\u2060\ufeff]+/g, '');
+/** True for nodes that show nothing: whitespace (incl. &nbsp; and zero-width spaces), <br>, comments, empty elements. */
+function isBlank(node) {
+  if (node.nodeType === 3) return isBlankText(node.data);
+  if (node.nodeType === 8) return true;
+  if (node.nodeType !== 1) return false;
+  return !node.matches(MEDIA) && !node.querySelector(MEDIA) && isBlankText(node.textContent);
+}
+/** Removes blank nodes at the start (or end) of an element, descending into its first (or last) child. */
+function trimEdge(el, first) {
+  for (let node = el; node && node.nodeType === 1 && !node.matches(MEDIA);) {
+    const edge = () => (first ? node.firstChild : node.lastChild);
+    while (edge() && isBlank(edge())) edge().remove();
+    node = edge();
+  }
+}
+/**
+ * Wiki exports often start list items with &nbsp;, a zero-width space, <br> or an empty paragraph, which puts the
+ * bullet on a line of its own. This trims those, unwraps a lone paragraph inside a list item, and drops empty
+ * paragraphs used as spacers. Safe to run more than once.
+ */
+export function tidyArticle(root) {
+  root.querySelectorAll('li').forEach((li) => {
+    trimEdge(li, true); trimEdge(li, false);
+    const only = li.firstElementChild;
+    if (only && only.tagName === 'P' && li.childNodes.length === 1) only.replaceWith(...only.childNodes);
+  });
+  root.querySelectorAll('p').forEach((el) => { if (el.isConnected && isBlank(el)) el.remove(); });
 }
 
 export function toReader(html) {
@@ -357,6 +398,7 @@ export function toReader(html) {
     e.removeAttribute('style'); e.removeAttribute('class'); e.removeAttribute('id');
     for (const a of [...e.attributes]) if (/^on/i.test(a.name)) e.removeAttribute(a.name);
   });
+  tidyArticle(root);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank">${readerStyle()}</head><body><article>${root.innerHTML}</article></body></html>`;
 }
 

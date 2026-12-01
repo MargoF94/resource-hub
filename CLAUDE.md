@@ -28,7 +28,7 @@ Resource Hub: a static, single-user, Confluence-style library for saved web page
 | `assets/js/main.js` | State (`S`), hash routing (`#/p/<id>`), all views and actions (~1500 lines) |
 | `assets/js/github.js` | `GitHubBackend`: REST client, atomic multi-file commits via Git Data API (blobs → tree → commit → ref) |
 | `assets/js/demo.js` | `DemoBackend`: same interface as `GitHubBackend`, in memory |
-| `assets/js/importer.js` | File / zip / folder import, inlines local assets as data URIs, charset decoding, Reader extraction + `READER_CSS`, `restyleReader()`, text extraction |
+| `assets/js/importer.js` | File / zip / folder import, inlines local assets as data URIs, charset decoding, Reader extraction + `READER_CSS`, `restyleReader()`, `tidyArticle()` (fixes wiki list markup that splits the bullet from its text), text extraction |
 | `assets/js/editor.js` | Page editor helpers: `serializeDoc`, `foldData`/`unfoldData` for the HTML tab, `normalizeLinkUrl`, `Picker` (Remove blocks). UI and saving are in `main.js` (`startEdit`, `renderEditor`, `saveEdit`) |
 | `assets/js/links.js` | URL detection (YouTube / Vimeo / Loom), oEmbed, embeds, timestamps, link kinds and status |
 | `assets/js/markdown.js` | Small, escaping Markdown renderer for notes |
