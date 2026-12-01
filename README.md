@@ -1,0 +1,82 @@
+# Resource Hub
+
+A personal, Confluence-style library for saved web pages. Upload an HTML page, file it in a folder tree,
+and read it later. The app runs on **GitHub Pages**. Your pages are stored in a **private GitHub repository**
+and read with a personal access token. There's no server.
+
+- Upload a **SingleFile** `.html`, a **.zip**, or an **`.html` + `_files` folder**. Local images, CSS and fonts are inlined into one self-contained file.
+- **Original** view (exactly as saved) or **Reader** view (article only, site menus removed).
+- Folder tree with drag-and-drop moves, reordering, star, recent, and full-text search.
+- Every change is a git commit, so each page has **version history** with view and restore.
+- Uploaded pages are rendered in a sandboxed frame. Their scripts are blocked unless you allow them, and even then they can't reach your token.
+- **Links** (URL only) for videos, web apps and live documents:
+  - YouTube, Vimeo and Loom links fill in their title and thumbnail automatically and play inside the hub. Other URLs are never contacted, so internal links stay private.
+  - Each link page has Markdown **notes**, plus **key moments** (clickable timestamps) for videos, **highlights** for articles, or **how-to steps** for tools.
+  - Links also have a status (to watch/read → done), an "Up next" list on the home page, and an optional attached **saved HTML copy**.
+  - Paste a URL anywhere in the app to add it.
+
+Try it without GitHub: open the app and click **Try the demo without GitHub**.
+
+## Setup (once)
+
+### 1. Content repository (private)
+1. On GitHub, create a new **private** repository, for example `resource-hub-content`. It can be empty.
+2. Create a **fine-grained personal access token**: GitHub → Settings → Developer settings → Personal access tokens → *Fine-grained tokens* → **Generate new token**.
+   - Repository access: **Only select repositories** → `resource-hub-content`
+   - Permissions: **Contents: Read and write** (Metadata: Read-only is added automatically)
+   - Pick an expiration. The app asks for a new token when it expires.
+
+### 2. App repository (public, GitHub Pages)
+1. Create a **public** repository, for example `resource-hub`, and push the contents of this folder to it:
+   ```powershell
+   git init -b main
+   git add .
+   git commit -m "Resource Hub"
+   git remote add origin https://github.com/<you>/resource-hub.git
+   git push -u origin main
+   ```
+2. In that repository: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)`**.
+3. After a minute the app is live at `https://<you>.github.io/resource-hub/`.
+
+### 3. Connect
+Open the app, enter `<you>/resource-hub-content`, branch `main`, and the token, then **Connect**.
+For an empty repository, click **Initialize repository**. That creates `manifest.json`, `search-index.json` and a README.
+
+## Saving pages
+- **Best:** install the [SingleFile](https://github.com/gildas-lormeau/SingleFile) browser extension and save the page with it. You get one `.html` file with everything inside.
+- **Also works:** the browser's *Save page as → Webpage, Complete* creates `Page.html` plus a `Page_files` folder. Drop both together, choose the folder, or zip them.
+- Drag files anywhere onto the app window to upload.
+
+## How content is stored
+```
+resource-hub-content/   (private)
+  manifest.json         sidebar tree + page metadata
+  search-index.json     plain text per page for search
+  pages/p_xxxxxx.html   one self-contained HTML file per page
+  pages/l_xxxxxx.json   details and notes of a link (+ optional l_xxxxxx.html saved copy)
+```
+Moving or renaming only changes `manifest.json`, so page files keep stable names.
+
+## Run locally
+```powershell
+python -m http.server 5173
+```
+Then open http://localhost:5173. ES modules don't load from `file://`.
+
+## Project layout
+```
+index.html              app shell
+assets/app.css          styles (light + dark)
+assets/js/main.js       state, routing, views, actions
+assets/js/github.js     GitHub REST API client (atomic commits through the Git Data API)
+assets/js/importer.js   file/zip/folder import, asset inlining, Reader extraction
+assets/js/links.js      link detection, oEmbed lookups, embeds, timestamps
+assets/js/markdown.js   small safe Markdown renderer for notes
+assets/js/demo.js       in-memory demo backend
+design/                 architecture notes and the original clickable mockup
+```
+
+## Security notes
+- The token is stored only in this browser: `localStorage` if "Remember" is ticked, otherwise `sessionStorage`. It's sent only to `api.github.com`. **Never commit a token** to the app repository.
+- The token should only have access to the content repository.
+- Uploaded HTML is shown in `<iframe sandbox>` without `allow-scripts`. If a page has "Allow scripts" turned on, it runs without `allow-same-origin`, so it can't read the app's storage.

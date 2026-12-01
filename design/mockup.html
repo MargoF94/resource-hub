@@ -1,0 +1,1299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resource Hub mockup</title>
+<style>
+:root{
+  --bg:#ffffff; --bg-sunken:#f7f8f9; --bg-hover:#ebecf0; --bg-selected:#e9f2ff;
+  --text:#172b4d; --text-subtle:#44546f; --text-muted:#626f86;
+  --border:#dcdfe4; --border-strong:#c1c7d0;
+  --brand:#0c66e4; --brand-hover:#0055cc; --brand-text:#ffffff;
+  --success:#1f845a; --success-bg:#dcfff1; --warn:#a54800; --warn-bg:#fff7d6; --danger:#c9372c;
+  --shadow:0 8px 24px rgba(9,30,66,.18), 0 0 1px rgba(9,30,66,.31);
+  --radius:6px; --topbar:56px; --sidebar:288px;
+  font-family: -apple-system, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1d2125; --bg-sunken:#161a1d; --bg-hover:#2c333a; --bg-selected:#1c2b41;
+    --text:#dee4ea; --text-subtle:#b6c2cf; --text-muted:#8c9bab;
+    --border:#38414a; --border-strong:#454f59;
+    --brand:#579dff; --brand-hover:#85b8ff; --brand-text:#1d2125;
+    --success:#4bce97; --success-bg:#164b35; --warn:#f5cd47; --warn-bg:#533f04; --danger:#f87168;
+    --shadow:0 8px 24px rgba(0,0,0,.5), 0 0 1px rgba(255,255,255,.2);
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+button{font:inherit;color:inherit}
+a{color:var(--brand)}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:4px;border:1px solid transparent;background:var(--bg-hover);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{filter:brightness(.96)}
+.btn.primary{background:var(--brand);color:var(--brand-text)}
+.btn.primary:hover{background:var(--brand-hover)}
+.btn.subtle{background:transparent}
+.btn.subtle:hover{background:var(--bg-hover)}
+.btn.icon{width:32px;padding:0;justify-content:center}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* topbar */
+.topbar{position:fixed;inset:0 0 auto 0;height:var(--topbar);display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--border);background:var(--bg);z-index:20}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:0 8px 0 4px;white-space:nowrap}
+.logo-mark{width:26px;height:26px;border-radius:6px;background:var(--brand);color:var(--brand-text);display:grid;place-items:center;font-size:13px}
+.search{flex:1;max-width:560px;margin:0 auto;position:relative}
+.search input{width:100%;height:36px;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg);color:var(--text);padding:0 12px 0 34px;font:inherit}
+.search input:focus{outline:2px solid var(--brand);border-color:transparent}
+.search > svg{position:absolute;left:10px;top:10px;color:var(--text-muted)}
+.search-results{position:absolute;top:42px;left:0;right:0;background:var(--bg);border-radius:8px;box-shadow:var(--shadow);padding:6px;display:none;max-height:420px;overflow:auto}
+.search-results.open{display:block}
+.sr-item{display:flex;gap:10px;padding:8px 10px;border-radius:4px;cursor:pointer}
+.sr-item:hover,.sr-item.active{background:var(--bg-hover)}
+.sr-item small{display:block;color:var(--text-muted)}
+.sr-item mark{background:var(--warn-bg);color:inherit;border-radius:2px}
+.avatar{width:30px;height:30px;border-radius:50%;background:#6e5dc6;color:#fff;display:grid;place-items:center;font-weight:600;font-size:12px;cursor:pointer}
+.repo-pill{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-subtle);border:1px solid var(--border);border-radius:20px;padding:3px 10px;white-space:nowrap}
+.repo-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--success)}
+
+/* layout */
+.app{display:flex;padding-top:var(--topbar);height:100%}
+.sidebar{width:var(--sidebar);flex:none;background:var(--bg-sunken);border-right:1px solid var(--border);height:calc(100vh - var(--topbar));overflow:auto;padding:12px 8px 40px;position:sticky;top:var(--topbar)}
+.sidebar.collapsed{display:none}
+.nav-item{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:4px;cursor:pointer;color:var(--text-subtle);font-weight:500;user-select:none}
+.nav-item:hover{background:var(--bg-hover)}
+.nav-item.active{background:var(--bg-selected);color:var(--brand)}
+.nav-item .count{margin-left:auto;font-size:12px;color:var(--text-muted)}
+.side-section{display:flex;align-items:center;justify-content:space-between;margin:18px 4px 6px 10px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
+.side-section .btn{height:24px;width:24px}
+.tree{list-style:none;margin:0;padding:0}
+.tree .tree{padding-left:14px}
+.node{display:flex;align-items:center;gap:4px;height:32px;padding-right:4px;border-radius:4px;cursor:pointer;color:var(--text);position:relative}
+.node:hover{background:var(--bg-hover)}
+.node.active{background:var(--bg-selected);color:var(--brand);font-weight:500}
+.node .twisty{width:20px;height:20px;display:grid;place-items:center;border-radius:3px;color:var(--text-muted);transition:transform .12s}
+.node .twisty.open{transform:rotate(90deg)}
+.node .twisty.leaf{visibility:hidden}
+.node .label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node .kind{color:var(--text-muted)}
+.node.active .kind{color:var(--brand)}
+.node .more{opacity:0;width:24px;height:24px}
+.node:hover .more{opacity:1}
+.node.new{animation:flash 1.6s ease}
+@keyframes flash{0%,40%{background:var(--success-bg)}100%{background:transparent}}
+
+.main{flex:1;min-width:0;height:calc(100vh - var(--topbar));overflow:auto}
+.content{max-width:1180px;margin:0 auto;padding:20px 32px 60px}
+
+/* page header */
+.page-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.crumbs{display:flex;align-items:center;gap:6px;color:var(--text-subtle);font-size:13px;flex:1;min-width:200px;flex-wrap:wrap}
+.crumbs span.sep{color:var(--text-muted)}
+.crumbs a{color:var(--text-subtle);text-decoration:none;cursor:pointer}
+.crumbs a:hover{text-decoration:underline}
+.toolbar{display:flex;gap:4px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:6px;overflow:hidden;height:32px}
+.seg button{border:0;background:transparent;padding:0 12px;cursor:pointer;font-weight:500;color:var(--text-subtle)}
+.seg button.on{background:var(--bg-selected);color:var(--brand)}
+h1.page-title{font-size:28px;line-height:1.2;margin:8px 0 6px;font-weight:600;letter-spacing:-.01em}
+.meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:var(--text-muted);font-size:13px;margin-bottom:16px}
+.meta .who{display:flex;align-items:center;gap:6px}
+.meta .who .avatar{width:22px;height:22px;font-size:10px}
+.tag{display:inline-block;background:var(--bg-hover);color:var(--text-subtle);border-radius:3px;padding:1px 6px;font-size:12px;margin-right:4px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;border-radius:3px;padding:1px 6px;background:var(--success-bg);color:var(--success);font-weight:500}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+
+.frame-wrap{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff;position:relative}
+.frame-wrap iframe{display:block;width:100%;border:0;min-height:480px;background:#fff}
+.frame-note{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);margin-top:8px}
+
+/* details panel */
+.details{width:340px;flex:none;border-left:1px solid var(--border);height:calc(100vh - var(--topbar));overflow:auto;background:var(--bg);display:none}
+.details.open{display:block}
+.details header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 0 16px}
+.details h3{margin:0;font-size:15px}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--border);padding:0 16px;margin-top:8px}
+.tabs button{border:0;background:none;padding:10px 0;cursor:pointer;color:var(--text-subtle);font-weight:500;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--brand);border-color:var(--brand)}
+.kv{padding:12px 16px;display:grid;grid-template-columns:110px 1fr;gap:10px 8px;font-size:13px}
+.kv dt{color:var(--text-muted)}
+.kv dd{margin:0;word-break:break-all}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;background:var(--bg-hover);padding:1px 5px;border-radius:3px}
+.commit{display:flex;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.commit .avatar{width:26px;height:26px;font-size:10px;flex:none}
+.commit b{font-weight:500}
+.commit small{display:block;color:var(--text-muted)}
+.commit .btn{height:26px;font-size:12px;margin-top:6px;padding:0 8px}
+.commit.current{background:var(--bg-sunken)}
+
+/* home */
+.hero{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:8px 0 24px}
+.hero h1{margin:0;font-size:26px}
+.hero p{margin:4px 0 0;color:var(--text-muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:28px}
+.stat{border:1px solid var(--border);border-radius:8px;padding:14px 16px}
+.stat b{display:block;font-size:24px;font-weight:600}
+.stat span{color:var(--text-muted);font-size:13px}
+.home-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:24px}
+@media (max-width:1000px){.home-grid{grid-template-columns:1fr}}
+.card{border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.card > h2{font-size:14px;margin:0;padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border);cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--bg-sunken)}
+.row .t{flex:1;min-width:0}
+.row .t b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t small{color:var(--text-muted)}
+.row .when{color:var(--text-muted);font-size:12px;white-space:nowrap}
+.thumb{width:34px;height:34px;border-radius:6px;background:var(--bg-selected);color:var(--brand);display:grid;place-items:center;flex:none}
+.dropzone{border:2px dashed var(--border-strong);border-radius:10px;padding:28px 16px;text-align:center;color:var(--text-subtle);cursor:pointer;transition:.15s}
+.dropzone:hover,.dropzone.over{border-color:var(--brand);background:var(--bg-selected);color:var(--brand)}
+.dropzone svg.i{width:28px;height:28px;margin-bottom:6px}
+.dropzone b{display:block;color:var(--text);margin-bottom:2px}
+.empty{text-align:center;padding:80px 20px;color:var(--text-muted)}
+.empty .thumb{width:64px;height:64px;margin:0 auto 16px;border-radius:16px}
+.empty .thumb svg.i{width:30px;height:30px}
+.empty h2{color:var(--text);margin:0 0 6px}
+
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(9,30,66,.54);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.scrim.open{display:flex}
+.modal{background:var(--bg);border-radius:10px;box-shadow:var(--shadow);width:100%;max-width:1080px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden}
+.modal.sm{max-width:560px}
+.modal > header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 10px}
+.modal > header h2{margin:0;font-size:19px}
+.modal .body{padding:6px 20px 16px;overflow:auto;flex:1}
+.modal > footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--border)}
+.modal > footer .left{margin-right:auto;color:var(--text-muted);font-size:12px;display:flex;align-items:center;gap:6px}
+.upload-grid{display:grid;grid-template-columns:380px 1fr;gap:20px;min-height:460px}
+@media (max-width:900px){.upload-grid{grid-template-columns:1fr}}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--text-subtle);margin-bottom:4px}
+.field input[type=text],.field input[type=password],.field select,.field textarea{width:100%;height:36px;border:1px solid var(--border-strong);border-radius:4px;padding:0 10px;background:var(--bg);color:var(--text);font:inherit}
+.field textarea{height:60px;padding:8px 10px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--brand);border-color:transparent}
+.field .hint{font-size:12px;color:var(--text-muted);margin-top:4px}
+.choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.choice:has(input:checked){border-color:var(--brand);background:var(--bg-selected)}
+.choice input{margin-top:3px}
+.choice b{display:block;font-weight:500}
+.choice small{color:var(--text-muted)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0}
+.check input{margin-top:3px}
+.filecard{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-bottom:14px}
+.filecard .t{flex:1;min-width:0}
+.filecard .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.filecard small{color:var(--text-muted)}
+.detected{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 14px}
+.alert{display:flex;gap:10px;border-radius:6px;padding:10px 12px;font-size:13px;margin-bottom:14px;background:var(--warn-bg);color:var(--text)}
+.alert svg{color:var(--warn);margin-top:2px}
+.alert .acts{margin-top:6px;display:flex;gap:6px}
+.alert .acts .btn{height:26px;font-size:12px}
+.preview{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:8px;overflow:hidden;min-height:440px}
+.preview .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 6px 12px;border-bottom:1px solid var(--border);background:var(--bg-sunken);font-size:12px;color:var(--text-muted)}
+.preview iframe{flex:1;border:0;width:100%;background:#fff;min-height:400px}
+.preview .ph{flex:1;display:grid;place-items:center;color:var(--text-muted);background:var(--bg-sunken)}
+.progress{list-style:none;padding:0;margin:8px 0}
+.progress li{display:flex;align-items:center;gap:10px;padding:7px 0;color:var(--text-muted)}
+.progress li.done{color:var(--text)}
+.progress li .st{width:18px;height:18px;border-radius:50%;border:2px solid var(--border-strong);display:grid;place-items:center;flex:none}
+.progress li.done .st{background:var(--success);border-color:var(--success);color:#fff}
+.progress li.run .st{border-color:var(--brand);border-right-color:transparent;animation:spin .8s linear infinite}
+.progress li .st svg{width:11px;height:11px;stroke-width:2.6}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* connect screen */
+.connect{position:fixed;inset:0;background:var(--bg-sunken);z-index:40;display:none;overflow:auto}
+.connect.open{display:block}
+.connect-inner{max-width:980px;margin:6vh auto;padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+@media (max-width:860px){.connect-inner{grid-template-columns:1fr}}
+.connect .panel{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:28px}
+.connect h1{font-size:24px;margin:14px 0 6px}
+.connect .lead{color:var(--text-muted);margin:0 0 20px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding:0 0 18px 40px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--bg-selected);color:var(--brand);display:grid;place-items:center;font-weight:700;font-size:13px}
+.steps li b{display:block;margin-bottom:2px}
+.steps li span{color:var(--text-muted);font-size:13px}
+.perm{display:flex;justify-content:space-between;font-size:13px;border:1px solid var(--border);border-radius:6px;padding:8px 12px;margin-top:8px;background:var(--bg-sunken)}
+.checks{list-style:none;padding:0;margin:14px 0 0}
+.checks li{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px;color:var(--text-muted)}
+.checks li.ok{color:var(--success)}
+.checks li .st{width:16px;height:16px;border-radius:50%;border:2px solid var(--border-strong)}
+.checks li.ok .st{border:0;background:var(--success);color:#fff;display:grid;place-items:center}
+.checks li.ok .st svg{width:10px;height:10px;stroke-width:3}
+.lockline{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--text-muted);margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+
+/* context menu */
+.menu{position:fixed;background:var(--bg);border-radius:6px;box-shadow:var(--shadow);padding:6px 0;min-width:200px;z-index:60;display:none}
+.menu.open{display:block}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 14px;text-align:left;cursor:pointer}
+.menu button:hover{background:var(--bg-hover)}
+.menu hr{border:0;border-top:1px solid var(--border);margin:6px 0}
+.menu .danger{color:var(--danger)}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#172b4d;color:#fff;padding:10px 16px;border-radius:6px;box-shadow:var(--shadow);display:flex;gap:8px;align-items:center;opacity:0;transition:.2s;z-index:70;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+/* mockup switcher (not part of the app) */
+.mock{position:fixed;right:16px;bottom:16px;z-index:100;font-size:12px}
+.mock-btn{background:#ff8b00;color:#1d2125;border:0;border-radius:20px;padding:8px 14px;font-weight:700;cursor:pointer;box-shadow:var(--shadow)}
+.mock-panel{position:absolute;right:0;bottom:44px;width:270px;background:#1d2125;color:#dee4ea;border-radius:10px;padding:10px;box-shadow:var(--shadow);display:none}
+.mock-panel.open{display:block}
+.mock-panel p{margin:2px 6px 8px;color:#8c9bab}
+.mock-panel button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;padding:7px 8px;border-radius:5px;cursor:pointer}
+.mock-panel button:hover{background:#2c333a}
+.mock-panel button span{color:#8c9bab;margin-right:6px}
+
+/* ---- add resource: type switch + link form ---- */
+.kind-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
+.kind{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--border-strong);border-radius:8px;padding:12px 14px;background:var(--bg);cursor:pointer}
+.kind .thumb{width:36px;height:36px}
+.kind b{display:block;margin-bottom:2px}
+.kind small{color:var(--text-muted);font-size:12px}
+.kind.on{border-color:var(--brand);background:var(--bg-selected);box-shadow:inset 0 0 0 1px var(--brand)}
+.url-input{position:relative}
+.url-input svg{position:absolute;left:11px;top:12px;color:var(--text-muted)}
+.field .url-input input{padding-left:34px;height:40px;font-size:15px}
+.detect{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin:-4px 0 14px;font-size:13px;background:var(--bg-sunken)}
+.detect b{display:block}
+.detect small{color:var(--text-muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lp-preview{flex:1;overflow:auto;background:var(--bg);padding:18px;max-height:640px}
+.lp-preview .lp-scale{zoom:.82}
+
+/* ---- link page ---- */
+.lp-type{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text-muted);font-size:13px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:12px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--bg-selected);color:var(--brand)}
+.chip svg.i{width:12px;height:12px}
+.chip.video{background:#ffeceb;color:#ae2e24}
+.chip.tool{background:#dcfff1;color:#216e4e}
+.chip.article{background:#f3f0ff;color:#5e4db2}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip.video{background:#5d1f1a;color:#fd9891}:root:not([data-theme="light"]) .chip.tool{background:#164b35;color:#7ee2b8}:root:not([data-theme="light"]) .chip.article{background:#352c63;color:#b8acf6}}
+.fav{width:18px;height:18px;border-radius:4px;display:inline-grid;place-items:center;font-size:10px;font-weight:700;color:#fff;flex:none}
+.lp-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start;margin-top:18px}
+.compact .lp-grid{grid-template-columns:1fr}
+@media (max-width:1150px){.lp-grid{grid-template-columns:1fr}}
+.lp-hero{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;display:grid;place-items:center;color:#fff;cursor:pointer;isolation:isolate}
+.lp-hero::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 20%,rgba(255,255,255,.18),transparent 45%),repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 2px,transparent 2px 14px);z-index:-1}
+.lp-hero .play{width:76px;height:76px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;transition:transform .15s}
+.lp-hero:hover .play{transform:scale(1.07)}
+.lp-hero .play svg{width:30px;height:30px;fill:#fff;stroke:none;margin-left:4px}
+.lp-hero .cap{position:absolute;left:14px;bottom:12px;right:14px;display:flex;justify-content:space-between;gap:8px;font-size:12px;opacity:.92}
+.lp-hero .big{font-size:22px;font-weight:700;text-align:center;max-width:80%;line-height:1.25;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.lp-hero.cover{aspect-ratio:21/8;place-items:center}
+.lp-hero.cover .tile{width:72px;height:72px;border-radius:18px;background:rgba(255,255,255,.95);display:grid;place-items:center;font-size:32px;font-weight:800;margin:0 auto 10px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.lp-card{display:block;border:1px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;color:inherit;text-decoration:none;background:var(--bg)}
+.lp-card:hover{border-color:var(--brand)}
+.lp-card .img{height:200px;position:relative;isolation:isolate}
+.lp-card .img::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 3px,transparent 3px 16px);z-index:-1}
+.lp-card .txt{padding:14px 16px}
+.lp-card .txt small{color:var(--text-muted);display:flex;align-items:center;gap:6px}
+.lp-card .txt b{display:block;font-size:17px;margin:6px 0 4px}
+.lp-card .txt p{margin:0;color:var(--text-subtle);font-size:13px}
+.lp-sec{margin-top:26px}
+.lp-sec h3{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.lp-sec h3 .btn{margin-left:auto;height:28px;font-size:12px}
+.lp-desc{border-left:3px solid var(--border-strong);padding:2px 0 2px 14px;color:var(--text-subtle);margin:0}
+.lp-desc small{display:block;color:var(--text-muted);margin-top:6px;font-size:12px}
+.notes{border:1px solid var(--border);border-radius:8px;padding:12px 16px;line-height:1.6}
+.notes ul{margin:0;padding-left:20px}
+.notes li{margin:3px 0}
+.notes p{margin:0 0 6px}
+.prompt{border:1px dashed var(--border-strong);border-radius:8px;padding:16px;color:var(--text-muted);font-size:13px}
+.prompt .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.prompt .chips button{border:1px solid var(--border-strong);background:var(--bg);border-radius:14px;padding:3px 10px;font-size:12px;cursor:pointer;color:var(--text-subtle)}
+.prompt .chips button:hover{border-color:var(--brand);color:var(--brand)}
+.moment{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--border)}
+.moment:last-child{border-bottom:0}
+.ts{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--bg-selected);color:var(--brand);border-radius:4px;padding:2px 7px;cursor:pointer;border:0;flex:none}
+.hl{border-left:3px solid #e2b203;background:var(--warn-bg);padding:8px 12px;border-radius:0 6px 6px 0;margin-bottom:8px;font-size:14px}
+.hl small{display:block;color:var(--text-muted);margin-top:4px;font-size:12px}
+.steps-list{margin:0;padding-left:20px;line-height:1.7}
+.side-card{border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.side-card h4{margin:0 0 10px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
+.side-card .btn.wide{width:100%;justify-content:center;height:38px}
+.urlrow{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:12px;color:var(--text-muted)}
+.urlrow code{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.urlrow .btn{height:26px;width:26px}
+.status-seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--border-strong);border-radius:6px;overflow:hidden}
+.status-seg button{border:0;background:none;padding:7px 4px;font-size:12px;cursor:pointer;color:var(--text-subtle)}
+.status-seg button + button{border-left:1px solid var(--border)}
+.status-seg button.on{background:var(--bg-selected);color:var(--brand);font-weight:600}
+.side-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12px;margin:12px 0 0}
+.side-kv dt{color:var(--text-muted)}
+.side-kv dd{margin:0}
+.rel{display:flex;gap:8px;align-items:center;padding:6px 0;cursor:pointer;font-size:13px}
+.rel:hover{color:var(--brand)}
+.rel svg{color:var(--text-muted)}
+.st-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.st-todo{background:#8590a2}.st-doing{background:#e2b203}.st-done{background:#22a06b}
+
+.only-mobile{display:none}
+@media (max-width:820px){
+  .sidebar{position:fixed;left:0;top:var(--topbar);z-index:30;box-shadow:var(--shadow);display:none}
+  .sidebar.mobile-open{display:block}
+  .sidebar.collapsed{display:none}
+  .only-mobile{display:inline-flex}
+  .hide-mobile{display:none!important}
+  .content{padding:16px}
+  .details.open{position:fixed;right:0;top:var(--topbar);z-index:30;width:min(340px,100%);box-shadow:var(--shadow)}
+}
+</style>
+</head>
+<body>
+
+<!-- ========== CONNECT SCREEN (first launch) ========== -->
+<section class="connect" id="connect">
+  <div class="connect-inner">
+    <div class="panel">
+      <div class="logo"><div class="logo-mark">RH</div>Resource Hub</div>
+      <h1>Connect your content repository</h1>
+      <p class="lead">Pages are stored as HTML files in a private GitHub repository. Paste a token so this browser can read and save them.</p>
+      <div class="field"><label>Repository</label><input type="text" id="cRepo" value="my-org/resource-hub-content"></div>
+      <div class="field"><label>Branch</label><input type="text" value="main"></div>
+      <div class="field"><label>Fine-grained personal access token</label><input type="password" id="cToken" placeholder="github_pat_…" value="github_pat_11ABCDEFG0mockmockmockmock"></div>
+      <label class="check"><input type="checkbox"> Remember on this device (otherwise the token is forgotten when the tab closes)</label>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button class="btn" id="cTest">Test connection</button>
+        <button class="btn primary" id="cGo" disabled>Open Resource Hub</button>
+      </div>
+      <ul class="checks" id="cChecks">
+        <li data-k="0"><span class="st"></span>Token is valid: signed in as <b>&nbsp;@you</b></li>
+        <li data-k="1"><span class="st"></span>Repository is reachable (private)</li>
+        <li data-k="2"><span class="st"></span>Write access: you can upload and edit</li>
+        <li data-k="3"><span class="st"></span><code>manifest.json</code> found: 14 pages, 5 folders</li>
+      </ul>
+      <div class="lockline"><svg class="i"><use href="#i-lock"/></svg><span>The token stays in this browser and is only sent to <code>api.github.com</code>. It is never stored in the app's public repository.</span></div>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">How to create the token</h3>
+      <ol class="steps">
+        <li><b>Open GitHub → Settings → Developer settings</b><span>Personal access tokens → <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained tokens → Generate new token</a></span></li>
+        <li><b>Repository access: Only select repositories</b><span>Pick <code>resource-hub-content</code> and nothing else.</span></li>
+        <li><b>Permissions</b>
+          <div class="perm"><span>Contents</span><b>Read and write</b></div>
+          <div class="perm"><span>Metadata</span><b>Read-only</b></div>
+          <span style="display:block;margin-top:6px">Viewers can use <b>Contents: Read-only</b>. Upload and edit controls are then hidden.</span></li>
+        <li><b>Set an expiration and copy the token</b><span>When it expires, the app asks for a new one.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ========== TOP BAR ========== -->
+<header class="topbar">
+  <button class="btn subtle icon" id="toggleSide" title="Toggle sidebar"><svg class="i"><use href="#i-menu"/></svg></button>
+  <div class="logo"><div class="logo-mark">RH</div><span class="hide-mobile">Resource Hub</span></div>
+  <div class="search">
+    <svg class="i"><use href="#i-search"/></svg>
+    <input id="q" placeholder="Search titles, tags and page text…  ( / )" autocomplete="off">
+    <div class="search-results" id="sr"></div>
+  </div>
+  <span class="repo-pill hide-mobile" title="Connected repository"><span class="dot"></span>my-org/resource-hub-content</span>
+  <button class="btn primary" id="uploadBtn"><svg class="i"><use href="#i-plus"/></svg><span class="hide-mobile">Add resource</span></button>
+  <button class="btn subtle icon" id="settingsBtn" title="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+  <div class="avatar" title="@you">SL</div>
+</header>
+
+<div class="app">
+  <!-- ========== SIDEBAR ========== -->
+  <nav class="sidebar" id="sidebar">
+    <div class="nav-item" data-nav="home"><svg class="i"><use href="#i-home"/></svg>Home</div>
+    <div class="nav-item" data-nav="recent"><svg class="i"><use href="#i-clock"/></svg>Recent<span class="count" id="recentCount"></span></div>
+    <div class="nav-item" data-nav="starred"><svg class="i"><use href="#i-star"/></svg>Starred<span class="count" id="starCount"></span></div>
+    <div class="side-section"><span>Content</span>
+      <span>
+        <button class="btn subtle icon" title="New folder" id="newFolder"><svg class="i"><use href="#i-folder-plus"/></svg></button>
+        <button class="btn subtle icon" title="Add resource" id="sideUpload"><svg class="i"><use href="#i-plus"/></svg></button>
+      </span>
+    </div>
+    <ul class="tree" id="tree"></ul>
+  </nav>
+
+  <!-- ========== MAIN ========== -->
+  <main class="main" id="main"><div class="content" id="content"></div></main>
+
+  <!-- ========== DETAILS PANEL ========== -->
+  <aside class="details" id="details">
+    <header><h3>Page details</h3><button class="btn subtle icon" id="closeDetails"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="tabs"><button class="on" data-tab="info">Info</button><button data-tab="history">History</button></div>
+    <div id="detailsBody"></div>
+  </aside>
+</div>
+
+<!-- ========== UPLOAD MODAL ========== -->
+<div class="scrim" id="uploadScrim">
+  <div class="modal">
+    <header><h2 id="upTitle">Add resource</h2><button class="btn subtle icon" data-close><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="body">
+      <div class="kind-switch" id="kindSwitch">
+        <button class="kind on" data-kind="html" type="button"><span class="thumb"><svg class="i"><use href="#i-file"/></svg></span><span><b>HTML page</b><small>Upload a saved copy (SingleFile, .zip or folder). Readable offline, even if the site changes.</small></span></button>
+        <button class="kind" data-kind="link" type="button"><span class="thumb"><svg class="i"><use href="#i-link"/></svg></span><span><b>Link</b><small>Save just the URL. Best for videos, web apps, dashboards and live documents.</small></span></button>
+      </div>
+      <div class="upload-grid">
+        <!-- LINK FORM -->
+        <div id="linkForm" hidden>
+          <div class="field"><label>URL</label><div class="url-input"><svg class="i"><use href="#i-link"/></svg><input type="text" id="lUrl" placeholder="Paste a link, e.g. https://www.youtube.com/watch?v=…"></div></div>
+          <div id="lDetect"></div>
+          <div id="lFields" hidden>
+            <div class="field"><label>Title</label><input type="text" id="lTitle"></div>
+            <div class="two">
+              <div class="field"><label>Type</label><select id="lKind"><option value="video">Video</option><option value="article">Article / blog post</option><option value="doc">Document / docs site</option><option value="tool">Tool / web app</option><option value="course">Course</option><option value="other">Other</option></select></div>
+              <div class="field"><label>Status</label><select id="lStatus"><option value="todo">To watch / read</option><option value="doing">In progress</option><option value="done">Done</option><option value="">No status</option></select></div>
+            </div>
+            <div class="field"><label>Description</label><textarea id="lDesc" placeholder="What is this resource about?"></textarea><div class="hint" id="lDescHint"></div></div>
+            <div class="field"><label>Location</label><select id="lParent"></select></div>
+            <div class="field"><label>Tags</label><input type="text" id="lTags" placeholder="e.g. architecture, video"></div>
+            <div class="field"><label>My notes <span style="font-weight:400;color:var(--text-muted)">(optional, Markdown)</span></label><textarea id="lNotes" style="height:84px" placeholder="Why are you saving this? What should future-you remember?"></textarea></div>
+          </div>
+        </div>
+        <div id="upForm">
+          <input type="file" id="fileInput" accept=".html,.htm,text/html" hidden>
+          <div class="dropzone" id="drop">
+            <svg class="i"><use href="#i-upload"/></svg>
+            <b>Drop an .html file here or click to browse</b>
+            Tip: save pages with the <i>SingleFile</i> browser extension so images and styles are inside the file.
+            <div style="margin-top:10px"><button class="btn" id="useSample" type="button">Use a sample file</button></div>
+          </div>
+          <div id="upFields" hidden>
+            <div class="filecard"><div class="thumb"><svg class="i"><use href="#i-file"/></svg></div>
+              <div class="t"><b id="fName">file.html</b><small id="fSize"></small></div>
+              <button class="btn subtle" id="changeFile">Change</button></div>
+            <div class="detected" id="detected"></div>
+            <div id="dupAlert"></div>
+            <div class="field"><label>Title</label><input type="text" id="fTitle"><div class="hint">Taken from &lt;title&gt;; site suffix removed</div></div>
+            <div class="field"><label>Location</label><select id="fParent"></select></div>
+            <div class="field"><label>Tags</label><input type="text" id="fTags" placeholder="e.g. onboarding, data"></div>
+            <div class="field"><label>Source URL</label><input type="text" id="fSource" placeholder="https://…"><div class="hint">Detected from the SingleFile header or the canonical link</div></div>
+            <div class="field"><label>Store as</label>
+              <label class="choice"><input type="radio" name="mode" value="original" checked><span><b>Original page</b><small>Keep the file exactly as saved. You can still switch to Reader view later.</small></span></label>
+              <label class="choice"><input type="radio" name="mode" value="clean"><span><b>Clean article only</b><small>Remove site menus, scripts and styling; keep the article body. Smaller file.</small></span></label>
+            </div>
+            <label class="check"><input type="checkbox" id="fScripts"> <span>Allow page scripts <span style="color:var(--text-muted)">(runs in an isolated frame with no access to your token; leave off unless the page needs it)</span></span></label>
+            <div class="field" style="margin-top:12px"><label>Commit message</label><input type="text" id="fCommit"></div>
+          </div>
+          <div id="upProgress" hidden>
+            <h3 style="margin:4px 0">Saving to GitHub…</h3>
+            <ul class="progress" id="progList"></ul>
+          </div>
+        </div>
+        <div class="preview" id="linkPv" hidden>
+          <div class="bar"><span>Preview · how the link page will look</span></div>
+          <div class="ph" id="lPh">Paste a URL to see the preview</div>
+          <div class="lp-preview compact" id="lPreview" hidden></div>
+        </div>
+        <div class="preview" id="htmlPv">
+          <div class="bar"><span id="pvLabel">Preview</span>
+            <div class="seg" style="height:26px"><button class="on" data-pv="original">Original</button><button data-pv="reader">Reader</button></div></div>
+          <div class="ph" id="pvPh">The preview appears here after you pick a file</div>
+          <iframe id="pvFrame" hidden sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Preview"></iframe>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <span class="left"><svg class="i"><use href="#i-git"/></svg>Saved as one commit to <code>main</code> in <code>resource-hub-content</code></span>
+      <button class="btn subtle" data-close>Cancel</button>
+      <button class="btn primary" id="doUpload" disabled>Upload</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ========== SETTINGS MODAL ========== -->
+<div class="scrim" id="settingsScrim">
+  <div class="modal sm">
+    <header><h2>Settings</h2><button class="btn subtle icon" data-close><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="body">
+      <h4 style="margin:6px 0 10px">Content repository</h4>
+      <div class="field"><label>Repository</label><input type="text" value="my-org/resource-hub-content"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label>Branch</label><input type="text" value="main"></div>
+        <div class="field"><label>Pages folder</label><input type="text" value="pages/"></div>
+      </div>
+      <div class="field"><label>Access token</label>
+        <div style="display:flex;gap:8px"><input type="password" value="github_pat_11ABCDEFG0mockmock" readonly><button class="btn">Replace</button></div>
+        <div class="hint"><span class="badge"><svg class="i" style="width:12px;height:12px"><use href="#i-check"/></svg>Valid</span> &nbsp;Read and write · expires Mar 1, 2027 · stored for this session only</div>
+      </div>
+      <h4 style="margin:18px 0 10px">Display</h4>
+      <div class="field"><label>Default view for pages</label><select><option>Original</option><option>Reader</option></select></div>
+      <label class="check"><input type="checkbox" checked> Open external links in a new tab</label>
+      <label class="check"><input type="checkbox" checked> Cache pages in this browser for faster loading</label>
+    </div>
+    <footer>
+      <button class="btn danger" id="signOut" style="margin-right:auto"><svg class="i"><use href="#i-logout"/></svg>Sign out (forget token)</button>
+      <button class="btn subtle" data-close>Cancel</button>
+      <button class="btn primary" data-close>Save</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ========== CONTEXT MENU ========== -->
+<div class="menu" id="menu"></div>
+<div class="toast" id="toast"></div>
+
+<!-- ========== MOCKUP SWITCHER (prototype only) ========== -->
+<div class="mock">
+  <div class="mock-panel" id="mockPanel">
+    <p>Mockup screens. This orange control is only for reviewing the mockup.</p>
+    <button data-mock="connect"><span>1</span>First launch: connect repo</button>
+    <button data-mock="home"><span>2</span>Home</button>
+    <button data-mock="page"><span>3</span>Page view (Original)</button>
+    <button data-mock="reader"><span>4</span>Page view (Reader)</button>
+    <button data-mock="details"><span>5</span>Page details + history</button>
+    <button data-mock="upload"><span>6</span>Upload: pick a file</button>
+    <button data-mock="upload2"><span>7</span>Upload: details + preview</button>
+    <button data-mock="search"><span>8</span>Search</button>
+    <button data-mock="settings"><span>9</span>Settings</button>
+    <button data-mock="empty"><span>10</span>Empty repository</button>
+    <p style="margin-top:10px">Link resources (new)</p>
+    <button data-mock="addlink"><span>11</span>Add resource: Link (YouTube)</button>
+    <button data-mock="addlink2"><span>12</span>Add resource: Link (internal URL)</button>
+    <button data-mock="lvideo"><span>13</span>Link page: video with notes</button>
+    <button data-mock="larticle"><span>14</span>Link page: article</button>
+    <button data-mock="ltool"><span>15</span>Link page: internal tool</button>
+    <button data-mock="lnew"><span>16</span>Link page: just added (empty)</button>
+  </div>
+  <button class="mock-btn" id="mockBtn">Mockup screens ▴</button>
+</div>
+
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/></symbol>
+  <symbol id="i-folder-plus" viewBox="0 0 16 16"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z M8 7v4 M6 9h4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.8h5l3 3v9.4H4z M9 1.8v3h3 M6 8.5h4 M6 11h4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.5L8 2.5l5.5 5 M4 6.5V13.5h8V6.5 M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 10.5V2.5 M4.8 5.5L8 2.3l3.2 3.2 M2.5 10.5v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.5v8 M4.8 7.5L8 10.7l3.2-3.2 M2.5 10.5v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2 M8 12.5v2 M1.5 8h2 M12.5 8h2 M3.4 3.4l1.4 1.4 M11.2 11.2l1.4 1.4 M3.4 12.6l1.4-1.4 M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v4 M8 4.9v.1"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7 M13.5 2.5L7.5 8.5 M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01 M8 8h.01 M12.5 8h.01" stroke-width="2.6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10 M3 8h10"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8 M12 4l-8 8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4h11 M2.5 8h11 M2.5 12h11"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+  <symbol id="i-git" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="6" r="1.5"/><path d="M4.5 5v6 M11.5 7.5c0 2.5-3 2.5-6.2 3.8"/></symbol>
+  <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9 M2.3 2.5v2.6h2.6 M8 5v3.2l2 1.3"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3-8 8h-3v-3z"/></symbol>
+  <symbol id="i-move" viewBox="0 0 16 16"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z M7 8.5h4 M9.5 7l1.5 1.5L9.5 10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4.5h11 M6 4.5V3h4v1.5 M4 4.5l.7 9h6.6l.7-9"/></symbol>
+  <symbol id="i-replace" viewBox="0 0 16 16"><path d="M2.5 6a5.5 5.5 0 0 1 10-2 M12.8 1.8v2.6h-2.6 M13.5 10a5.5 5.5 0 0 1-10 2 M3.2 14.2v-2.6h2.6"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 16 16"><path d="M6 13.5H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1H6 M10.5 11L13.5 8l-3-3 M13.5 8h-7"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2l-1 1 M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2l1-1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="2"/><path d="M6.8 6v4l3.4-2z"/></symbol>
+  <symbol id="i-playfill" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16"><path d="M3 2.5h10v11H3z M5.5 5.5h5 M5.5 8h5 M5.5 10.5h3"/></symbol>
+  <symbol id="i-tool" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12 M5 9l1.5 1.5L5 12 M8 12h3"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.5 M8 12v.1"/></symbol>
+</svg>
+
+<script>
+/* =====================================================================
+   Mock data. In the real app this comes from manifest.json in the
+   private repo, and page HTML from pages/<id>.html through the GitHub API.
+   ===================================================================== */
+const READER_CSS = `body{margin:0;background:#fff;color:#172b4d;font:16px/1.7 -apple-system,"Segoe UI",system-ui,Roboto,sans-serif}
+article{max-width:760px;margin:0 auto;padding:32px 28px 60px}
+h1,h2,h3{line-height:1.25;margin:1.6em 0 .5em}h1{font-size:28px}h2{font-size:22px}h3{font-size:18px}
+p,ul,ol{margin:0 0 1em}img{max-width:100%;height:auto;border-radius:6px}
+table{border-collapse:collapse;width:100%;margin:1em 0;font-size:14px}td,th{border:1px solid #dcdfe4;padding:8px 10px;text-align:left}th{background:#f7f8f9}
+blockquote{margin:1em 0;padding:4px 16px;border-left:3px solid #0c66e4;color:#44546f}
+code,pre{font-family:ui-monospace,Consolas,monospace;background:#f1f2f4;border-radius:4px}code{padding:1px 5px;font-size:.9em}pre{padding:12px;overflow:auto}
+a{color:#0c66e4}`;
+
+function wikiPage({title, space, author, updated, body}){
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title} - ${space} - Example Wiki</title>
+<!-- Page saved with SingleFile
+ url: https://wiki.example.com/spaces/${space.replace(/\W+/g,'')}/pages/${Math.floor(Math.random()*9e7)}
+-->
+<style>body{margin:0;font:14px/1.6 Arial,Helvetica,sans-serif;color:#172b4d;background:#fff}
+.site-top{height:48px;background:#0747a6;color:#fff;display:flex;align-items:center;padding:0 16px;gap:16px;font-weight:bold}
+.site-top span{opacity:.75;font-weight:normal}.wrap{display:flex}
+.site-nav{width:210px;background:#f4f5f7;min-height:600px;padding:16px;font-size:13px;color:#42526e;flex:none}
+.site-nav div{padding:5px 0}
+#main-content{flex:1;padding:24px 40px;max-width:820px}
+#main-content h1{font-size:26px;margin:0 0 4px}.by{color:#6b778c;font-size:12px;margin-bottom:20px}
+.panel{background:#deebff;border-radius:3px;padding:12px 16px;margin:16px 0}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #c1c7d0;padding:7px 10px}th{background:#f4f5f7;text-align:left}
+.site-foot{border-top:1px solid #dfe1e6;padding:16px 40px;color:#6b778c;font-size:12px}</style></head>
+<body><div class="site-top">Example Wiki <span>Spaces ▾</span><span>People</span><span>Create</span></div>
+<div class="wrap"><div class="site-nav"><b>${space}</b><div>Overview</div><div>How-to articles</div><div>Meeting notes</div><div>Product requirements</div><div>Archive</div></div>
+<div id="main-content"><h1>${title}</h1><div class="by">Created by ${author} · Last updated ${updated}</div>
+<article>${body}</article></div></div>
+<div class="site-foot">Was this page helpful? 👍 👎 · Powered by Example Wiki</div></body></html>`;
+}
+function blogPage({title, site, author, body, accent}){
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title} | ${site}</title>
+<link rel="canonical" href="https://${site.toLowerCase().replace(/\s+/g,'')}.example.com/posts/${title.toLowerCase().replace(/\W+/g,'-')}">
+<style>body{margin:0;background:#fafaf7;color:#222;font:18px/1.75 Georgia,'Times New Roman',serif}
+header{padding:18px 24px;border-bottom:1px solid #e5e5e0;font:600 15px system-ui,sans-serif;display:flex;justify-content:space-between}
+header i{font-style:normal;color:${accent}}main{max-width:700px;margin:0 auto;padding:40px 24px}
+h1{font:700 40px/1.15 system-ui,sans-serif;margin:0 0 12px;letter-spacing:-.02em}.sub{font:15px system-ui,sans-serif;color:#777;margin-bottom:32px}
+h2{font:700 24px system-ui,sans-serif;margin:36px 0 8px}blockquote{border-left:4px solid ${accent};margin:24px 0;padding:2px 20px;font-style:italic;color:#444}
+.hero{height:220px;border-radius:10px;background:linear-gradient(135deg,${accent},#222);margin:0 0 28px}
+.subscribe{margin:40px 0;padding:24px;background:#fff;border:1px solid #e5e5e0;border-radius:10px;font:15px system-ui,sans-serif}</style></head>
+<body><header><span><i>●</i> ${site}</span><span>Subscribe</span></header>
+<main><article><h1>${title}</h1><div class="sub">By ${author} · 7 min read</div><div class="hero"></div>${body}</article>
+<div class="subscribe"><b>Enjoyed this?</b> Get new posts every week. [ Subscribe ]</div></main></body></html>`;
+}
+const P = (t)=>`<p>${t}</p>`;
+const LOREM = 'This page is placeholder content for the mockup. In the real app it would be the HTML file you uploaded, shown exactly as it was saved, with its own styles and images.';
+
+let nodes = [
+  {id:'f1', type:'folder', title:'Marketing Systems', parent:null},
+  {id:'f2', type:'folder', title:'How-to articles', parent:'f1'},
+  {id:'p1', type:'page', title:'Quarterly Planning Process', parent:'f2', author:'Aiko Tanaka', updated:'Nov 28, 2026', tags:['planning','process'], size:'412 KB', kind:'wiki'},
+  {id:'p2', type:'page', title:'Requesting an API Key', parent:'f2', author:'Luis Ortega', updated:'Nov 12, 2026', tags:['api','access'], size:'188 KB', kind:'wiki'},
+  {id:'f3', type:'folder', title:'Company Data Team', parent:'f1'},
+  {id:'p3', type:'page', title:'Team Roadmap FY27', parent:'f3', author:'Aiko Tanaka', updated:'Oct 30, 2026', tags:['roadmap'], size:'640 KB', kind:'wiki'},
+  {id:'p4', type:'page', title:'Matching Logic Overview', parent:'f3', author:'Sam Lee', updated:'Dec 1, 2026', tags:['data','logic'], size:'1.4 MB', kind:'wiki', featured:true},
+  {id:'p5', type:'page', title:'Tie-breaker Rules', parent:'p4', author:'Sam Lee', updated:'Nov 20, 2026', tags:['data'], size:'96 KB', kind:'wiki'},
+  {id:'p6', type:'page', title:'Accuracy Metrics', parent:'p4', author:'Ken Sato', updated:'Nov 02, 2026', tags:['metrics'], size:'230 KB', kind:'wiki'},
+  {id:'p7', type:'page', title:'Size Segmentation (Enterprise & SMB)', parent:'f3', author:'Ken Sato', updated:'Sep 14, 2026', tags:['segmentation'], size:'520 KB', kind:'wiki'},
+  {id:'f4', type:'folder', title:'Articles & Reading', parent:null},
+  {id:'p8', type:'page', title:'Writing Product Requirements That Get Read', parent:'f4', author:'J. Rivera', updated:'Nov 25, 2026', tags:['product','writing'], size:'310 KB', kind:'blog', site:'Product Notes', accent:'#e2483d'},
+  {id:'p9', type:'page', title:'A Practical Guide to Data Contracts', parent:'f4', author:'M. Chen', updated:'Nov 18, 2026', tags:['data'], size:'275 KB', kind:'blog', site:'Data Weekly', accent:'#1f845a'},
+  {id:'f5', type:'folder', title:'Team Resources', parent:null},
+  {id:'p10', type:'page', title:'Onboarding: Development Environment', parent:'f5', author:'Luis Ortega', updated:'Oct 05, 2026', tags:['onboarding'], size:'150 KB', kind:'wiki'},
+  {id:'p11', type:'page', title:'Vendor & Tool Contacts', parent:'f5', author:'Aiko Tanaka', updated:'Aug 21, 2026', tags:['contacts'], size:'64 KB', kind:'wiki'},
+  {id:'p12', type:'page', title:'Release Notes Template', parent:'f5', author:'Ken Sato', updated:'Jul 30, 2026', tags:['template'], size:'52 KB', kind:'wiki'},
+  // ---- link resources (URL only) ----
+  {id:'f6', type:'folder', title:'Videos & Talks', parent:null},
+  {id:'l1', type:'link', kind:'video', title:'Event-Driven Architecture in 20 Minutes', parent:'f6', author:'Sam Lee', updated:'Nov 29, 2026', added:'Nov 02, 2026',
+    url:'https://www.youtube.com/watch?v=abc123XYZ00', domain:'youtube.com', provider:'YouTube', embeddable:true, byline:'Tech Talks Weekly', status:'done', tags:['architecture','events'],
+    colors:['#1e3a8a','#7c3aed'], opened:4, lastOpened:'Nov 29, 2026',
+    description:'A short talk on when to choose events over request/response, how to design event schemas, and the most common mistakes teams make when they first adopt a message broker.',
+    notes:['<p><b>Why I saved it:</b> good intro to share with new team members before the matching-service redesign.</p>','<ul><li>Events describe <i>facts that happened</i>; commands ask for something to happen.</li><li>Version event schemas from day one; never remove fields.</li><li>Use an outbox table to avoid "saved to DB but event lost".</li></ul>'],
+    moments:[['02:15','Events vs. request/response: the decision checklist'],['07:40','Designing event schemas (naming, versioning)'],['12:05','Outbox pattern, explained with a diagram'],['16:30','Q&A: ordering guarantees']]},
+  {id:'l2', type:'link', kind:'video', title:'Writing Design Docs People Actually Read (Panel)', parent:'f6', author:'Sam Lee', updated:'Dec 1, 2026', added:'Dec 1, 2026',
+    url:'https://vimeo.com/000000001', domain:'vimeo.com', provider:'Vimeo', embeddable:true, byline:'Product Craft Conf', status:'todo', tags:['writing'],
+    colors:['#0f766e','#155e75'], opened:0,
+    description:'Panel discussion with four engineering leads about structure, length and review process for design documents.',
+    notes:[], moments:[]},
+  {id:'l3', type:'link', kind:'article', title:'Why Your Metrics Dashboard Is Lying to You', parent:'f4', author:'Sam Lee', updated:'Nov 27, 2026', added:'Nov 20, 2026',
+    url:'https://engineering.example.com/blog/dashboards-lie', domain:'engineering.example.com', provider:'', embeddable:false, byline:'R. Okafor · 12 min read', status:'doing', tags:['metrics','data'],
+    colors:['#b45309','#be123c'], opened:2, lastOpened:'Nov 27, 2026',
+    description:'Averages hide outliers, sampling hides incidents and time zones hide everything else. A practical checklist for reviewing a dashboard before you trust it.',
+    notes:['<p>Use this checklist when reviewing the accuracy dashboard in Q1.</p>'],
+    highlights:[['"If a metric has never surprised you, nobody is looking at it."','Section 2'],['Always show the denominator next to a percentage.','Checklist item 4']]},
+  {id:'l4', type:'link', kind:'tool', title:'Marketing Analytics Dashboard', parent:'f5', author:'Sam Lee', updated:'Oct 12, 2026', added:'Oct 12, 2026',
+    url:'https://analytics.example.com/dashboards/marketing-weekly', domain:'analytics.example.com', provider:'', embeddable:false, internal:true, byline:'Owned by the Data team', status:'', tags:['dashboard','weekly'],
+    colors:['#166534','#0f766e'], opened:31, lastOpened:'Dec 1, 2026',
+    description:'Weekly marketing KPIs: leads, conversion by channel, campaign spend.',
+    notes:['<p><b>Access:</b> request the "Marketing Viewer" role from the data team (ticket queue: DATA-ACCESS).</p>'],
+    howto:['Pick the week in the top-right date filter (weeks start Monday).','Use the "Region" filter before exporting; the default is global.','Numbers refresh every day at 06:00 JST.']},
+];
+const contents = {};
+function pageHtml(n){
+  if (contents[n.id]) return contents[n.id];
+  let html;
+  if (n.id==='p4'){
+    html = wikiPage({title:n.title, space:'Marketing Systems', author:n.author, updated:n.updated, body:
+      `<h2>What is matching?</h2>${P('When a new account signs up, the matching service tries to attach it to the right parent organization in the CRM, so related accounts get the same sales, marketing and product experience. The rules used for this are called the <b>matching logic</b>.')}
+      <div class="panel">ℹ️ This page is a sample of a saved wiki page. Use <b>Reader</b> in the toolbar to hide the wiki's own menus.</div>
+      <h2>Key terms</h2><table><tr><th>Term</th><th>Definition</th></tr><tr><td>Account</td><td>An organization with at least one user.</td></tr><tr><td>Parent</td><td>A container for related accounts that should share one experience.</td></tr><tr><td>Accuracy</td><td>Whether a reasonable person would agree the account was attached to the correct parent.</td></tr></table>
+      <h2>What does it affect?</h2><ul><li><b>Sales:</b> which team owns the account.</li><li><b>Marketing:</b> which campaigns the customer receives.</li><li><b>Product:</b> which segment and pricing model applies.</li><li><b>Billing:</b> invoices are handled at the parent level.</li></ul>
+      <h2>How is it measured?</h2>${P('A set of health metrics tracks accuracy over time. An experimentation framework is used to test improvements to the rules before they go to production.')}${P(LOREM)}`});
+  } else if (n.kind==='blog'){
+    html = blogPage({title:n.title, site:n.site, author:n.author, accent:n.accent, body:
+      `${P('Most documents fail not because they are wrong, but because nobody finishes reading them. Here are a few habits that help.')}
+      <h2>Start with the decision</h2>${P('Put the question you need answered in the first paragraph. Everything after it is supporting material.')}
+      <blockquote>If a reader stops after one screen, they should still know what you want from them.</blockquote>
+      <h2>Show, then tell</h2>${P('A small table or diagram usually replaces three paragraphs. '+LOREM)}<h2>Keep a changelog</h2>${P(LOREM)}`});
+  } else {
+    html = wikiPage({title:n.title, space:'Marketing Systems', author:n.author, updated:n.updated, body:
+      `<h2>Overview</h2>${P(LOREM)}<div class="panel">📌 Owner: ${n.author}. Questions go to the team channel.</div><h2>Steps</h2><ol><li>Read the background section.</li><li>Fill in the request form.</li><li>Wait for approval (usually 2 business days).</li></ol><h2>Details</h2>${P(LOREM)}${P(LOREM)}`});
+  }
+  return contents[n.id] = html;
+}
+
+/* =====================================================================
+   App state
+   ===================================================================== */
+const state = { view:'home', current:null, mode:'original', expanded:new Set(['f1','f3','p4','f4']),
+  starred:new Set(['p4','p8','p1']), recent:['p4','p8','p1','p3','p10'], detailsTab:'info', empty:false };
+const $ = s=>document.querySelector(s), $$ = s=>[...document.querySelectorAll(s)];
+const ic = n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+const byId = id=>nodes.find(n=>n.id===id);
+const kids = id=>nodes.filter(n=>n.parent===id);
+const esc = s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function path(id){ const out=[]; let n=byId(id); while(n){ out.unshift(n); n=byId(n.parent);} return out; }
+function toast(msg){ const t=$('#toast'); t.innerHTML=ic('check')+esc(msg); t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2400); }
+
+/* ---------- sidebar ---------- */
+function renderTree(){
+  const build = (parent)=> kids(parent).map(n=>{
+    const ch = kids(n.id), open = state.expanded.has(n.id);
+    return `<li><div class="node ${state.current===n.id?'active':''} ${n._new?'new':''}" data-id="${n.id}" draggable="true">
+      <span class="twisty ${ch.length?'':'leaf'} ${open?'open':''}" data-tw="${n.id}">${ic('chev')}</span>
+      <span class="kind">${ic(nodeIcon(n))}</span>
+      <span class="label" title="${esc(n.title)}">${esc(n.title)}</span>
+      <button class="btn subtle icon more" data-more="${n.id}" title="More">${ic('more')}</button></div>
+      ${ch.length&&open?`<ul class="tree">${build(n.id)}</ul>`:''}</li>`;
+  }).join('');
+  $('#tree').innerHTML = state.empty ? `<li style="padding:8px 10px;color:var(--text-muted);font-size:13px">No pages yet</li>` : build(null);
+  nodes.forEach(n=>delete n._new);
+  $$('.nav-item').forEach(el=>el.classList.toggle('active', el.dataset.nav===state.view));
+  $('#starCount').textContent = state.empty?'':state.starred.size;
+  $('#recentCount').textContent = '';
+}
+$('#tree').addEventListener('click', e=>{
+  const more = e.target.closest('[data-more]'); if (more){ e.stopPropagation(); openMenu(more.dataset.more, more); return; }
+  const tw = e.target.closest('[data-tw]');
+  const node = e.target.closest('.node'); if (!node) return;
+  const n = byId(node.dataset.id);
+  if (tw || n.type==='folder'){ state.expanded.has(n.id)?state.expanded.delete(n.id):state.expanded.add(n.id); if(n.type==='folder'||tw){ renderTree(); return; } }
+  openPage(n.id);
+});
+// drag & drop to move (mock)
+let dragId=null;
+$('#tree').addEventListener('dragstart', e=>{ const n=e.target.closest('.node'); dragId=n&&n.dataset.id; });
+$('#tree').addEventListener('dragover', e=>{ if(e.target.closest('.node')) e.preventDefault(); });
+$('#tree').addEventListener('drop', e=>{ const t=e.target.closest('.node'); if(!t||!dragId||t.dataset.id===dragId) return; e.preventDefault();
+  const target=byId(t.dataset.id), moving=byId(dragId); if(path(target.id).some(p=>p.id===moving.id)) return;
+  moving.parent=target.id; state.expanded.add(target.id); renderTree(); toast(`Moved "${moving.title}" to "${target.title}" (manifest.json updated)`); });
+
+$$('.nav-item').forEach(el=>el.onclick=()=>{ state.view=el.dataset.nav; state.current=null; closeDetails(); render(); closeMobileSide(); });
+
+/* ---------- context menu ---------- */
+function openMenu(id, anchor){
+  const n=byId(id), m=$('#menu'), r=anchor.getBoundingClientRect();
+  m.innerHTML = (n.type==='link'?`<button data-a="open">${ic(nodeIcon(n))}Open in hub</button><button data-a="openlink">${ic('ext')}Open link in new tab</button><button data-a="copy">${ic('copy')}Copy URL</button><button data-a="attach">${ic('upload')}Attach saved HTML copy…</button><hr>`:
+    n.type==='page'?`<button data-a="open">${ic('file')}Open</button><button data-a="replace">${ic('replace')}Replace with new version…</button><button data-a="download">${ic('download')}Download HTML</button><hr>`:
+    `<button data-a="upload">${ic('plus')}Add resource here…</button><button data-a="folder">${ic('folder-plus')}New subfolder</button><hr>`)+
+    `<button data-a="rename">${ic('pencil')}Rename</button><button data-a="move">${ic('move')}Move to…</button><button data-a="star">${ic('star')}${state.starred.has(id)?'Unstar':'Star'}</button><hr><button data-a="delete" class="danger">${ic('trash')}Delete</button>`;
+  m.style.left=Math.min(r.left, innerWidth-220)+'px'; m.style.top=(r.bottom+4)+'px'; m.classList.add('open');
+  m.onclick = ev=>{ const a=ev.target.closest('[data-a]')?.dataset.a; if(!a) return; m.classList.remove('open');
+    if(a==='open') openPage(id);
+    if(a==='openlink') toast('Mockup: opens '+n.url+' in a new tab');
+    if(a==='copy') toast('URL copied to clipboard');
+    if(a==='attach') toast('Mockup: upload a SingleFile copy for this link');
+    if(a==='upload') openUpload(id);
+    if(a==='replace') openUpload(n.parent, n);
+    if(a==='star'){ state.starred.has(id)?state.starred.delete(id):state.starred.add(id); render(); }
+    if(a==='rename'){ const t=prompt('Rename', n.title); if(t){ n.title=t; render(); toast('Renamed (manifest.json updated)'); } }
+    if(a==='folder'){ const t=prompt('Folder name','New folder'); if(t){ nodes.push({id:'f'+Date.now(),type:'folder',title:t,parent:id,_new:true}); state.expanded.add(id); renderTree(); } }
+    if(a==='delete'){ if(confirm(`Delete "${n.title}"? It is removed from the hub but stays in the git history.`)){ const kill=new Set([id]); let grew=true; while(grew){grew=false; nodes.forEach(x=>{ if(kill.has(x.parent)&&!kill.has(x.id)){kill.add(x.id);grew=true;} });} nodes=nodes.filter(x=>!kill.has(x.id)); if(kill.has(state.current)){state.current=null;state.view='home';} render(); toast('Deleted (1 commit)'); } }
+    if(a==='move') toast('Mockup: tip: drag pages onto a folder in the sidebar');
+    if(a==='download') toast('Mockup: downloads the stored .html file');
+  };
+}
+document.addEventListener('click', e=>{ if(!e.target.closest('#menu')&&!e.target.closest('[data-more]')) $('#menu').classList.remove('open'); if(!e.target.closest('.search')) $('#sr').classList.remove('open'); if(!e.target.closest('.mock')) $('#mockPanel').classList.remove('open'); });
+
+/* ---------- main views ---------- */
+function rowHtml(n, when){
+  const crumbs = path(n.parent).map(p=>p.title).join(' / ');
+  return `<div class="row" data-open="${n.id}"><div class="thumb">${ic(nodeIcon(n))}</div><div class="t"><b>${esc(n.title)}</b><small>${esc(crumbs)}</small></div><span class="when">${when||n.updated}</span></div>`;
+}
+function renderHome(){
+  if (state.empty){
+    return `<div class="empty"><div class="thumb">${ic('upload')}</div><h2>Your repository is empty</h2>
+      <p>Connected to <code>my-org/resource-hub-content</code>. No <code>manifest.json</code> was found, so the hub will create it with your first upload.</p>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:18px"><button class="btn primary" data-act="upload">${ic('upload')}Upload your first page</button><button class="btn" data-act="folder">${ic('folder-plus')}Create a folder</button></div></div>`;
+  }
+  const pages = nodes.filter(n=>n.type!=='folder');
+  const recentUpd = [...pages].sort((a,b)=>new Date(b.updated)-new Date(a.updated)).slice(0,6);
+  const upNext = nodes.filter(n=>n.type==='link' && (n.status==='todo'||n.status==='doing'));
+  return `<div class="hero"><div><h1>Good afternoon</h1><p>All your saved articles and resources in one place.</p></div>
+    <button class="btn primary" data-act="upload">${ic('plus')}Add resource</button></div>
+    <div class="stats"><div class="stat"><b>${nodes.filter(n=>n.type==='page').length}</b><span>Saved pages</span></div><div class="stat"><b>${nodes.filter(n=>n.type==='link').length}</b><span>Links</span></div><div class="stat"><b>${nodes.filter(n=>n.type==='folder').length}</b><span>Folders</span></div><div class="stat"><b>4.3 MB</b><span>Stored in repo</span></div></div>
+    <div class="home-grid">
+      <div class="card"><h2>${ic('history')}Recently updated</h2>${recentUpd.map(n=>rowHtml(n)).join('')}</div>
+      <div style="display:flex;flex-direction:column;gap:24px">
+        <div class="card"><h2>${ic('playfill','style="fill:currentColor;stroke:none;width:12px;height:12px"')}Up next <span style="font-weight:400;color:var(--text-muted)">· to watch / read</span></h2>${upNext.map(n=>rowHtml(n, statusLabel(n))).join('')||'<div class="row">Nothing queued</div>'}</div>
+        <div class="card"><h2>${ic('star')}Starred</h2>${[...state.starred].map(byId).filter(Boolean).map(n=>rowHtml(n,'')).join('')||'<div class="row">Nothing starred yet</div>'}</div>
+        <div class="dropzone" data-act="upload">${ic('upload')}<b>Quick add</b>Drop an .html file, or paste a link (Ctrl+V) anywhere on this page</div>
+      </div></div>`;
+}
+function renderList(kind){
+  const ids = kind==='recent'?state.recent:[...state.starred];
+  const title = kind==='recent'?'Recently viewed':'Starred';
+  return `<div class="hero"><div><h1>${title}</h1><p>${kind==='recent'?'Kept in this browser only.':'Your starred pages, saved in this browser.'}</p></div></div>
+    <div class="card">${ids.map(byId).filter(Boolean).map(n=>rowHtml(n)).join('')||'<div class="row">Nothing here yet</div>'}</div>`;
+}
+function renderPage(){
+  const n = byId(state.current); const crumbs = path(n.parent);
+  const starred = state.starred.has(n.id);
+  return `<div class="page-top">
+      <div class="crumbs"><a data-nav-home>Content</a>${crumbs.map(c=>`<span class="sep">/</span><a data-crumb="${c.id}">${esc(c.title)}</a>`).join('')}</div>
+      <div class="toolbar">
+        <div class="seg" title="Display mode"><button class="${state.mode==='original'?'on':''}" data-mode="original">Original</button><button class="${state.mode==='reader'?'on':''}" data-mode="reader">Reader</button></div>
+        <button class="btn subtle icon" data-act="star" title="${starred?'Unstar':'Star'}" style="${starred?'color:#e2b203':''}"><svg class="i" style="${starred?'fill:currentColor':''}"><use href="#i-star"/></svg></button>
+        <button class="btn subtle icon hide-mobile" data-act="source" title="Open source URL">${ic('ext')}</button>
+        <button class="btn subtle icon hide-mobile" data-act="download" title="Download HTML">${ic('download')}</button>
+        <button class="btn subtle hide-mobile" data-act="replace">${ic('replace')}Replace</button>
+        <button class="btn subtle icon" data-act="details" title="Details and history">${ic('info')}</button>
+        <button class="btn subtle icon" data-more="${n.id}" title="More">${ic('more')}</button>
+      </div></div>
+    <h1 class="page-title">${esc(n.title)}</h1>
+    <div class="meta"><span class="who"><span class="avatar">${n.author.split(' ').map(s=>s[0]).join('').slice(0,2)}</span>Uploaded by ${esc(n.author)}</span>
+      <span>Updated ${esc(n.updated)}</span><span>${esc(n.size)}</span>
+      <span>${(n.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</span></div>
+    <div class="frame-wrap"><iframe id="pageFrame" title="${esc(n.title)}" sandbox="${n.allowScripts?'allow-scripts allow-popups':'allow-same-origin allow-popups allow-popups-to-escape-sandbox'}"></iframe></div>
+    <div class="frame-note">${ic('lock')}${n.allowScripts?'Scripts allowed in an isolated frame (no access to the hub or your token).':'Shown in a sandboxed frame: page scripts are blocked; styles and images work.'}</div>`;
+}
+/* ---------- link resources (URL only) ---------- */
+const KIND = {
+  video:  {label:'Video',    icon:'play', cls:'video',   st:['To watch','Watching','Watched']},
+  course: {label:'Course',   icon:'play', cls:'video',   st:['To start','In progress','Finished']},
+  article:{label:'Article',  icon:'note', cls:'article', st:['To read','Reading','Read']},
+  doc:    {label:'Document', icon:'note', cls:'article', st:['To read','Reading','Read']},
+  tool:   {label:'Tool',     icon:'tool', cls:'tool',    st:null},
+  other:  {label:'Link',     icon:'link', cls:'',        st:['To check','In progress','Done']},
+};
+const STATUS_IDX = {todo:0, doing:1, done:2};
+function nodeIcon(n){ if(n.type==='folder') return 'folder'; if(n.type==='link') return (KIND[n.kind]||KIND.other).icon==='note'?'link':(KIND[n.kind]||KIND.other).icon; return 'file'; }
+function statusLabel(n){ const k=KIND[n.kind]||KIND.other; if(!k.st||!n.status) return ''; return `<span class="st-dot st-${n.status}"></span>${k.st[STATUS_IDX[n.status]]}`; }
+const grad = n => `linear-gradient(135deg, ${n.colors?.[0]||'#0c66e4'}, ${n.colors?.[1]||'#6e5dc6'})`;
+const fav = n => `<span class="fav" style="background:${n.colors?.[0]||'#0c66e4'}">${esc((n.domain||'?')[0].toUpperCase())}</span>`;
+
+function linkHero(n){
+  const k = KIND[n.kind]||KIND.other;
+  if ((n.kind==='video'||n.kind==='course') && n.embeddable){
+    return `<div class="lp-hero" data-act="play" title="Play" style="background:${grad(n)}"><div class="play">${ic('playfill')}</div>
+      <div class="cap"><span>${esc(n.provider)} · plays here (privacy-enhanced embed)</span><span>${esc(n.byline||'')}</span></div></div>`;
+  }
+  if (n.kind==='article'||n.kind==='doc'){
+    return `<a class="lp-card" data-act="openlink"><div class="img" style="background:${grad(n)}"></div>
+      <div class="txt"><small>${fav(n)}${esc(n.domain)}</small><b>${esc(n.title)}</b>${n.byline?`<p>${esc(n.byline)}</p>`:''}
+      <small style="margin-top:10px;color:var(--brand)">${ic('ext')}Read on ${esc(n.domain)}</small></div></a>`;
+  }
+  return `<div class="lp-hero cover" data-act="openlink" style="background:${grad(n)}"><div style="text-align:center">
+      <div class="tile" style="color:${n.colors?.[0]||'#0c66e4'}">${esc((n.domain||'?')[0].toUpperCase())}</div>
+      <div style="font-weight:600">${esc(n.domain)}</div><div style="font-size:12px;opacity:.85">${n.internal?'Internal · ':''}Opens in a new tab</div></div></div>`;
+}
+function linkBody(n, compact){
+  const k = KIND[n.kind]||KIND.other;
+  const notes = (n.notes&&n.notes.length)
+    ? `<div class="notes">${n.notes.join('')}</div>`
+    : `<div class="prompt">${ic('note')} No notes yet. A few lines now save you from re-watching or re-reading later.
+        <div class="chips"><button data-act="prompt">+ Why I saved this</button><button data-act="prompt">+ Key takeaways</button><button data-act="prompt">+ Action items</button>${n.kind==='video'?'<button data-act="prompt">+ Paste transcript</button>':''}</div></div>`;
+  let typeSec = '';
+  if (n.kind==='video'||n.kind==='course'){
+    typeSec = `<div class="lp-sec"><h3>${ic('clock')}Key moments<button class="btn subtle" data-act="addmoment">${ic('plus')}Add moment</button></h3>
+      ${(n.moments||[]).length ? (n.moments.map(([t,txt])=>`<div class="moment"><button class="ts" data-ts="${t}">${t}</button><span>${esc(txt)}</span></div>`).join(''))
+        : `<div class="prompt">Bookmark timestamps while you watch. Clicking one jumps the player to that moment.</div>`}</div>`;
+  } else if (n.kind==='article'||n.kind==='doc'){
+    typeSec = `<div class="lp-sec"><h3>${ic('pencil')}Highlights<button class="btn subtle" data-act="addhl">${ic('plus')}Add highlight</button></h3>
+      ${(n.highlights||[]).length ? n.highlights.map(([q,where])=>`<div class="hl">${esc(q)}<small>${esc(where)}</small></div>`).join('') : `<div class="prompt">Paste quotes worth remembering.</div>`}</div>`;
+  } else if (n.kind==='tool'){
+    typeSec = `<div class="lp-sec"><h3>${ic('check')}How I use it<button class="btn subtle" data-act="notes">${ic('pencil')}Edit</button></h3>
+      ${(n.howto||[]).length ? `<ol class="steps-list">${n.howto.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>` : `<div class="prompt">Write down the steps you always forget.</div>`}</div>`;
+  }
+  const related = nodes.filter(x=>x.id!==n.id && x.type!=='folder' && ((x.tags||[]).some(t=>(n.tags||[]).includes(t)) || x.parent===n.parent)).slice(0,4);
+  const statusCard = k.st ? `<h4 style="margin-top:16px">Status</h4><div class="status-seg">${k.st.map((s,i)=>{ const key=['todo','doing','done'][i]; return `<button data-status="${key}" class="${n.status===key?'on':''}">${s}</button>`; }).join('')}</div>` : '';
+  const copyCard = (n.kind==='article'||n.kind==='doc')
+    ? `<p style="margin:0 0 10px;font-size:13px;color:var(--text-muted)">No offline copy. Attach a SingleFile copy so you can still read it if the link breaks or changes.</p><button class="btn wide" data-act="attach">${ic('upload')}Attach saved HTML copy</button>`
+    : (n.kind==='video'||n.kind==='course')
+      ? `<p style="margin:0;font-size:13px;color:var(--text-muted)">Videos can't be saved as HTML. Tip: paste the transcript into your notes to make the video searchable.</p>`
+      : `<p style="margin:0;font-size:13px;color:var(--text-muted)">Live tools have nothing to save offline. Keep access info and how-tos in your notes.</p>`;
+  return `<div class="lp-type"><span class="chip ${k.cls}">${ic(k.icon)}${k.label}</span>${fav(n)}<span>${esc(n.domain)}</span>${n.byline?`<span>· ${esc(n.byline)}</span>`:''}${n.internal?'<span class="tag">Internal</span>':''}</div>
+    <h1 class="page-title">${esc(n.title||'Untitled')}</h1>
+    <div class="meta"><span>Added ${esc(n.added||'')}</span>${n.updated&&n.updated!==n.added?`<span>Updated ${esc(n.updated)}</span>`:''}<span>${(n.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</span></div>
+    <div class="lp-grid">
+      <div>
+        ${linkHero(n)}
+        ${n.description?`<div class="lp-sec"><h3>${ic('info')}About</h3><p class="lp-desc">${esc(n.description)}<small>${n.provider?`From ${esc(n.provider)}`:'Written by you'}</small></p></div>`:''}
+        <div class="lp-sec"><h3>${ic('note')}My notes<button class="btn subtle" data-act="notes">${ic('pencil')}Edit</button></h3>${notes}</div>
+        ${typeSec}
+      </div>
+      <aside>
+        <div class="side-card"><h4>Resource</h4>
+          <a class="btn primary wide" data-act="openlink">${ic('ext')}${n.kind==='video'?`Watch on ${esc(n.provider||n.domain)}`:n.kind==='tool'?'Open tool':'Open resource'}</a>
+          <div class="urlrow"><code title="${esc(n.url)}">${esc(n.url)}</code><button class="btn subtle icon" data-act="copy" title="Copy URL">${ic('copy')}</button></div>
+          ${statusCard}
+          <dl class="side-kv"><dt>Added</dt><dd>${esc(n.added||'')}</dd><dt>Last opened</dt><dd>${esc(n.lastOpened||'Never')}</dd><dt>Opened</dt><dd>${n.opened||0} time${n.opened===1?'':'s'}</dd></dl>
+        </div>
+        <div class="side-card"><h4>Offline copy</h4>${copyCard}</div>
+        ${compact?'':`<div class="side-card"><h4>Related in your hub</h4>${related.map(r=>`<div class="rel" data-open="${r.id}">${ic(nodeIcon(r))}<span>${esc(r.title)}</span></div>`).join('')||'<span style="font-size:13px;color:var(--text-muted)">Add tags to see related resources</span>'}</div>`}
+      </aside>
+    </div>`;
+}
+function renderLinkPage(){
+  const n = byId(state.current); const crumbs = path(n.parent); const starred = state.starred.has(n.id);
+  return `<div class="page-top">
+      <div class="crumbs"><a data-nav-home>Content</a>${crumbs.map(c=>`<span class="sep">/</span><a data-crumb="${c.id}">${esc(c.title)}</a>`).join('')}</div>
+      <div class="toolbar">
+        <button class="btn subtle icon" data-act="star" title="${starred?'Unstar':'Star'}" style="${starred?'color:#e2b203':''}"><svg class="i" style="${starred?'fill:currentColor':''}"><use href="#i-star"/></svg></button>
+        <button class="btn subtle icon" data-act="copy" title="Copy URL">${ic('copy')}</button>
+        <button class="btn subtle" data-act="notes">${ic('pencil')}Edit</button>
+        <button class="btn subtle icon" data-act="details" title="Details and history">${ic('info')}</button>
+        <button class="btn subtle icon" data-more="${n.id}" title="More">${ic('more')}</button>
+      </div></div>
+    ${linkBody(n, false)}`;
+}
+
+function render(){
+  renderTree();
+  const c = $('#content');
+  if (state.view==='page' && state.current) c.innerHTML = byId(state.current).type==='link' ? renderLinkPage() : renderPage();
+  else if (state.view==='recent'||state.view==='starred') c.innerHTML = renderList(state.view);
+  else c.innerHTML = renderHome();
+  if (state.view==='page') loadFrame();
+  if ($('#details').classList.contains('open')) renderDetails();
+}
+function loadFrame(){
+  const n = byId(state.current), f = $('#pageFrame'); if(!f) return;
+  let html = pageHtml(n);
+  html = state.mode==='reader' ? toReader(html) : withBase(html);
+  f.srcdoc = html;
+  f.onload = ()=>fitFrame(f);
+}
+function fitFrame(f){
+  const fill = Math.max(480, innerHeight - f.getBoundingClientRect().top - 40 + $('#main').scrollTop);
+  let h = fill;
+  try { h = Math.max(fill, f.contentDocument.documentElement.scrollHeight); } catch(e) {}
+  f.style.height = h+'px';
+}
+function withBase(html){ return html.replace(/<head([^>]*)>/i, '<head$1><base target="_blank">'); }
+function toReader(html){
+  const d = new DOMParser().parseFromString(html,'text/html');
+  d.querySelectorAll('script,noscript,style,link,iframe,svg,button,nav,header,footer,form').forEach(e=>e.remove());
+  const sels = ['.ak-renderer-document','#main-content article','#main-content','article','main','[role=main]','#content','.content'];
+  let root=null; for (const s of sels){ const el=d.querySelector(s); if(el && el.textContent.trim().length>150){ root=el; break; } }
+  root = root || d.body;
+  root.querySelectorAll('*').forEach(e=>{ e.removeAttribute('style'); e.removeAttribute('class'); });
+  return `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>${READER_CSS}</style></head><body><article>${root.innerHTML}</article></body></html>`;
+}
+function openPage(id){
+  state.view='page'; state.current=id; state.recent=[id,...state.recent.filter(x=>x!==id)].slice(0,20);
+  path(id).forEach(p=>state.expanded.add(p.id));
+  render(); $('#main').scrollTop=0; closeMobileSide();
+}
+$('#content').addEventListener('click', e=>{
+  const more=e.target.closest('[data-more]'); if(more){ e.stopPropagation(); openMenu(more.dataset.more, more); return; }
+  const o=e.target.closest('[data-open]'); if(o) return openPage(o.dataset.open);
+  const cr=e.target.closest('[data-crumb]'); if(cr){ state.expanded.add(cr.dataset.crumb); const n=byId(cr.dataset.crumb); if(n.type==='page') openPage(n.id); else { renderTree(); toast('Folder expanded in the sidebar'); } return; }
+  if(e.target.closest('[data-nav-home]')){ state.view='home'; state.current=null; render(); return; }
+  const m=e.target.closest('[data-mode]'); if(m){ state.mode=m.dataset.mode; render(); return; }
+  const st=e.target.closest('[data-status]'); if(st){ const n=byId(state.current); n.status = n.status===st.dataset.status ? '' : st.dataset.status; render(); toast('Status saved (manifest.json updated)'); return; }
+  const ts=e.target.closest('[data-ts]'); if(ts){ toast(`Mockup: the embedded player jumps to ${ts.dataset.ts}`); return; }
+  const a=e.target.closest('[data-act]')?.dataset.act; if(!a) return;
+  const LINK_ACTS = {
+    openlink:()=>{ const n=byId(state.current); n.opened=(n.opened||0)+1; n.lastOpened='Dec 1, 2026'; render(); toast('Mockup: opens '+n.url+' in a new tab'); },
+    copy:()=>toast('URL copied to clipboard'),
+    play:()=>toast('Mockup: the YouTube/Vimeo player loads here (youtube-nocookie.com embed)'),
+    notes:()=>toast('Mockup: Markdown editor; notes are saved to pages/<id>.json'),
+    prompt:()=>toast('Mockup: opens the notes editor with that heading'),
+    addmoment:()=>toast('Mockup: adds the player\'s current time as a moment'),
+    addhl:()=>toast('Mockup: paste a quote and where it is in the article'),
+    attach:()=>toast('Mockup: upload a SingleFile copy; the page then gets Live / Saved copy tabs'),
+  };
+  if(LINK_ACTS[a]) return LINK_ACTS[a]();
+  if(a==='upload') openUpload();
+  if(a==='folder'){ state.empty=false; nodes=[{id:'f'+Date.now(),type:'folder',title:'New folder',parent:null,_new:true}]; render(); }
+  if(a==='star'){ const id=state.current; state.starred.has(id)?state.starred.delete(id):state.starred.add(id); render(); }
+  if(a==='details') toggleDetails();
+  if(a==='replace'){ const n=byId(state.current); openUpload(n.parent, n); }
+  if(a==='source') toast('Mockup: opens the original URL in a new tab');
+  if(a==='download') toast('Mockup: downloads the stored .html file');
+});
+addEventListener('resize', ()=>{ const f=$('#pageFrame'); if(f) fitFrame(f); });
+
+/* ---------- details panel ---------- */
+function toggleDetails(){ $('#details').classList.toggle('open'); renderDetails(); }
+function closeDetails(){ $('#details').classList.remove('open'); }
+$('#closeDetails').onclick=closeDetails;
+$$('.tabs button').forEach(b=>b.onclick=()=>{ state.detailsTab=b.dataset.tab; renderDetails(); });
+function renderDetails(){
+  const n = byId(state.current); if(!n){ closeDetails(); return; }
+  $$('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===state.detailsTab));
+  if (state.detailsTab==='info' && n.type==='link'){
+    $('#detailsBody').innerHTML = `<dl class="kv">
+      <dt>Title</dt><dd>${esc(n.title)}</dd>
+      <dt>Type</dt><dd>Link · ${esc((KIND[n.kind]||KIND.other).label)}</dd>
+      <dt>URL</dt><dd><a href="#" onclick="return false">${esc(n.url)}</a></dd>
+      <dt>Embed</dt><dd>${n.embeddable?esc(n.provider)+' player':'None (preview card)'}</dd>
+      <dt>Location</dt><dd>${path(n.parent).map(p=>esc(p.title)).join(' / ')||'(top level)'}</dd>
+      <dt>Stored in</dt><dd><code>manifest.json</code> + <code>pages/${esc(n.id)}.json</code> (notes, moments)</dd>
+      <dt>Tags</dt><dd>${(n.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')||'None'}</dd>
+      <dt>Added</dt><dd>${esc(n.added||'')}</dd></dl>
+      <div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="toast('Mockup: edit title, URL, type, tags and location')">${ic('pencil')}Edit details</button></div>`;
+  } else if (state.detailsTab==='info'){
+    $('#detailsBody').innerHTML = `<dl class="kv">
+      <dt>Title</dt><dd>${esc(n.title)}</dd>
+      <dt>Location</dt><dd>${path(n.parent).map(p=>esc(p.title)).join(' / ')||'(top level)'}</dd>
+      <dt>Repo file</dt><dd><code>pages/${n.id.replace('p','p_8f3k')}.html</code></dd>
+      <dt>Size</dt><dd>${esc(n.size)}</dd>
+      <dt>Stored as</dt><dd>${n.mode==='clean'?'Clean article':'Original page'}</dd>
+      <dt>Scripts</dt><dd>${n.allowScripts?'<span class="badge warn">Allowed (isolated)</span>':'<span class="badge">Blocked</span>'}</dd>
+      <dt>Source</dt><dd><a href="#" onclick="return false">${esc(n.source||'https://wiki.example.com/spaces/MSYS/pages/1131…')}</a></dd>
+      <dt>Tags</dt><dd>${(n.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')||'None'}</dd>
+      <dt>Uploaded by</dt><dd>@${esc(n.author.toLowerCase().replace(/\W+/g,''))}</dd>
+      <dt>Updated</dt><dd>${esc(n.updated)}</dd></dl>
+      <div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="toast('Mockup: edit title, tags and location')">${ic('pencil')}Edit details</button><button class="btn" onclick="toast('Mockup: opens the file on github.com')">${ic('git')}View on GitHub</button></div>`;
+  } else {
+    const hist = [
+      ['a3f9c21', 'Replace "'+n.title+'" with new version', n.author, n.updated, true],
+      ['7be0d14', 'Move to "'+(byId(n.parent)?.title||'top level')+'"', 'Aiko Tanaka', 'Nov 15, 2026'],
+      ['19c4e80', 'Rename page', n.author, 'Nov 03, 2026'],
+      ['e02b7f5', 'Upload "'+n.title+'"', n.author, 'Oct 21, 2026'],
+    ];
+    $('#detailsBody').innerHTML = `<div style="padding:12px 16px 4px;font-size:12px;color:var(--text-muted)">Every change is a git commit in the content repo.</div>`+
+      hist.map(([sha,msg,who,when,cur])=>`<div class="commit ${cur?'current':''}"><span class="avatar">${who.split(' ').map(s=>s[0]).join('')}</span><div><b>${esc(msg)}</b><small>${esc(who)} · ${esc(when)} · <code>${sha}</code></small>
+      ${cur?'<span class="badge" style="margin-top:6px">Current version</span>':`<button class="btn" onclick="toast('Mockup: shows the page as of ${sha}')">View this version</button> <button class="btn subtle" onclick="toast('Mockup: restores this version as a new commit')">Restore</button>`}</div></div>`).join('');
+  }
+}
+
+/* ---------- search ---------- */
+const q = $('#q'), sr = $('#sr');
+function hl(text, term){ if(!term) return esc(text); const i=text.toLowerCase().indexOf(term.toLowerCase()); if(i<0) return esc(text); return esc(text.slice(0,i))+'<mark>'+esc(text.slice(i,i+term.length))+'</mark>'+esc(text.slice(i+term.length)); }
+function doSearch(){
+  const term=q.value.trim(); if(!term){ sr.classList.remove('open'); return; }
+  const res=[];
+  nodes.filter(n=>n.type!=='folder').forEach(n=>{
+    const inTitle=n.title.toLowerCase().includes(term.toLowerCase()) || (n.tags||[]).some(t=>t.includes(term.toLowerCase()));
+    const text = n.type==='link'
+      ? [n.description, ...(n.notes||[]), ...(n.moments||[]).map(m=>m[1]), ...(n.highlights||[]).map(h=>h[0]), ...(n.howto||[])].join(' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ')
+      : new DOMParser().parseFromString(toReader(pageHtml(n)),'text/html').body.innerText.replace(/\s+/g,' ');
+    const i=text.toLowerCase().indexOf(term.toLowerCase());
+    if(inTitle||i>=0) res.push({n, snip: i>=0? '…'+text.slice(Math.max(0,i-40), i+80)+'…' : path(n.parent).map(p=>p.title).join(' / '), score: inTitle?2:1});
+  });
+  res.sort((a,b)=>b.score-a.score);
+  sr.innerHTML = res.length? `<div style="padding:4px 10px 6px;font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase">${res.length} result${res.length>1?'s':''}</div>`+res.slice(0,8).map((r,i)=>`<div class="sr-item ${i===0?'active':''}" data-open="${r.n.id}"><span class="thumb" style="width:28px;height:28px">${ic(nodeIcon(r.n))}</span><div><b>${hl(r.n.title,term)}</b><small>${hl(r.snip,term)}</small></div></div>`).join('')
+    : `<div style="padding:14px;color:var(--text-muted)">No pages match "${esc(term)}"</div>`;
+  sr.classList.add('open');
+}
+q.addEventListener('input', doSearch); q.addEventListener('focus', doSearch);
+q.addEventListener('keydown', e=>{ if(e.key==='Enter'){ const a=sr.querySelector('[data-open]'); if(a){ openPage(a.dataset.open); sr.classList.remove('open'); q.blur(); } } if(e.key==='Escape'){ q.blur(); sr.classList.remove('open'); } });
+sr.addEventListener('click', e=>{ const o=e.target.closest('[data-open]'); if(o){ openPage(o.dataset.open); sr.classList.remove('open'); } });
+document.addEventListener('keydown', e=>{ if(e.key==='/' && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA'){ e.preventDefault(); q.focus(); } });
+
+/* ---------- upload ---------- */
+let upFile=null, upReplace=null, pvMode='original';
+function folderOptions(sel){
+  const out=['<option value="">(Top level)</option>'];
+  const walk=(parent,depth)=>kids(parent).forEach(n=>{ if(n.type==='folder'||kids(n.id).length||true){ out.push(`<option value="${n.id}" ${n.id===sel?'selected':''}>${'&nbsp;&nbsp;&nbsp;'.repeat(depth)}${n.type==='folder'?'📁':'📄'} ${esc(n.title)}</option>`); walk(n.id,depth+1);} });
+  walk(null,0); return out.join('');
+}
+let upKind='html', linkDraft=null, lTitleDirty=false;
+function openUpload(parentId, replaceNode, kind){
+  upReplace = replaceNode||null; upFile=null; linkDraft=null; lTitleDirty=false;
+  $('#upTitle').textContent = upReplace? `Replace "${upReplace.title}" with a new version` : 'Add resource';
+  $('#kindSwitch').hidden = !!upReplace;
+  $('#drop').hidden=false; $('#upFields').hidden=true; $('#upProgress').hidden=true;
+  $('#pvFrame').hidden=true; $('#pvPh').hidden=false;
+  const parent = parentId ?? (state.current? byId(state.current)?.parent : 'f1');
+  $('#fParent').innerHTML = folderOptions(parent); $('#lParent').innerHTML = folderOptions(parent);
+  $('#lUrl').value=''; $('#lDetect').innerHTML=''; $('#lFields').hidden=true; $('#lPreview').hidden=true; $('#lPh').hidden=false;
+  ['#lTitle','#lDesc','#lTags','#lNotes'].forEach(s=>$(s).value='');
+  setKind(upReplace ? 'html' : (kind||'html'));
+  $('#uploadScrim').classList.add('open');
+  if (upKind==='link') setTimeout(()=>$('#lUrl').focus(), 30);
+}
+function setKind(k){
+  upKind=k;
+  $$('#kindSwitch .kind').forEach(b=>b.classList.toggle('on', b.dataset.kind===k));
+  $('#linkForm').hidden = k!=='link'; $('#linkPv').hidden = k!=='link';
+  $('#upForm').hidden = k==='link'; $('#htmlPv').hidden = k==='link';
+  $('#doUpload').textContent = k==='link' ? 'Add link' : (upReplace?'Save new version':'Upload');
+  $('#doUpload').disabled = k==='link' ? !linkDraft : !upFile;
+}
+$$('#kindSwitch .kind').forEach(b=>b.onclick=()=>{ setKind(b.dataset.kind); if(b.dataset.kind==='link') $('#lUrl').focus(); });
+
+const DEMO_COLORS=[['#1e3a8a','#7c3aed'],['#b45309','#be123c'],['#0f766e','#155e75'],['#166534','#0f766e'],['#6d28d9','#db2777'],['#334155','#0c66e4']];
+function detectLink(raw){
+  let u; try{ u=new URL(raw.trim()); }catch{ return null; }
+  if(!/^https?:$/.test(u.protocol)) return null;
+  const host=u.hostname.replace(/^(www|m)\./,'');
+  const colors = DEMO_COLORS[[...host].reduce((s,c)=>s+c.charCodeAt(0),0)%DEMO_COLORS.length];
+  const yt = host==='youtu.be' ? u.pathname.slice(1) : (host.endsWith('youtube.com') ? u.searchParams.get('v') : null);
+  if (yt) return {provider:'YouTube', kind:'video', embeddable:true, domain:'youtube.com', fetched:true, title:'Intro to Data Mesh (Conference Talk)', byline:'DataConf', description:'Recorded talk: what a data mesh is, when it is worth it, and how to start small with one domain.', colors:['#991b1b','#7c2d12']};
+  if (host==='vimeo.com') return {provider:'Vimeo', kind:'video', embeddable:true, domain:host, fetched:true, title:'Product Strategy Workshop (Recording)', byline:'Design Guild', description:'Workshop recording on writing a one-page product strategy.', colors:['#0f766e','#155e75']};
+  if (host.endsWith('loom.com')) return {provider:'Loom', kind:'video', embeddable:true, domain:host, fetched:true, title:'Walkthrough: Weekly Report Setup', byline:'Loom recording', description:'', colors:['#5b21b6','#7c3aed']};
+  const internal = /(^|\.)(intranet|wiki|confluence|sharepoint|corp|internal|local)(\.|$)|atlassian\.net$|^localhost$|^(10|192\.168)\./.test(host);
+  let slug=''; try{ slug=decodeURIComponent(u.pathname.split('/').filter(Boolean).pop()||''); }catch{}
+  slug = slug.replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[-_+]+/g,' ').trim();
+  const title = slug && !/^\d+$/.test(slug) ? slug[0].toUpperCase()+slug.slice(1) : host;
+  const kind = /(^|\.)docs?\.|\/docs?\/|\/wiki\//i.test(raw) ? 'doc' : /(dashboard|console|admin|\/app\/)/i.test(raw) ? 'tool' : 'article';
+  return {provider:'', kind, embeddable:false, internal, domain:host, fetched:false, title, byline:'', description:'', colors};
+}
+function onLinkInput(){
+  const raw=$('#lUrl').value.trim(); const d=detectLink(raw);
+  if(!d){ linkDraft=null; $('#lFields').hidden=true; $('#lPreview').hidden=true; $('#lPh').hidden=false; $('#doUpload').disabled=true;
+    $('#lDetect').innerHTML = raw?`<div class="detect" style="color:var(--danger)">${ic('warn')}<div><b>That doesn't look like a web address</b><small>Paste a full URL starting with https://</small></div></div>`:''; return; }
+  const dup = nodes.find(n=>n.type==='link' && n.url===raw);
+  const msg = d.fetched
+    ? `<div class="detect">${ic('check')}<div><b>${esc(d.provider)} video · can play inside the hub</b><small>Title, channel and thumbnail were filled in from ${esc(d.provider)}'s public oEmbed service. Duration isn't available without an API key.</small></div></div>`
+    : d.internal
+      ? `<div class="detect">${ic('lock')}<div><b>Internal link (${esc(d.domain)})</b><small>Nothing is fetched from this address, so private URLs never leave your browser. The title is guessed from the URL; edit it if needed.</small></div></div>`
+      : `<div class="detect">${ic('info')}<div><b>Web page (${esc(d.domain)}) · shown as a preview card</b><small>Most sites block embedding, and browsers don't let the hub read other sites, so add a title and description yourself. You can attach a saved HTML copy later.</small></div></div>`;
+  $('#lDetect').innerHTML = msg + (dup?`<div class="alert">${ic('warn')}<div>Already in your hub: <b>${esc(dup.title)}</b><div class="acts"><button class="btn" type="button" onclick="$('#uploadScrim').classList.remove('open');openPage('${dup.id}')">Open it</button></div></div></div>`:'');
+  $('#lFields').hidden=false;
+  if(!lTitleDirty) $('#lTitle').value=d.title;
+  $('#lKind').value=d.kind; $('#lStatus').value = d.kind==='tool' ? '' : 'todo';
+  if(d.description && !$('#lDesc').value) $('#lDesc').value=d.description;
+  $('#lDescHint').textContent = d.fetched ? `From ${d.provider}` : 'Written by you (shown under "About")';
+  linkDraft = {...d, url:raw};
+  updateLinkPreview();
+}
+function linkFromForm(){
+  const notes=$('#lNotes').value.trim();
+  return {...linkDraft, type:'link', title:$('#lTitle').value.trim()||linkDraft.title, kind:$('#lKind').value, status:$('#lStatus').value,
+    description:$('#lDesc').value.trim(), tags:$('#lTags').value.split(',').map(s=>s.trim()).filter(Boolean),
+    notes: notes?[`<p>${esc(notes).replace(/\n/g,'<br>')}</p>`]:[], moments:[], highlights:[], howto:[],
+    added:'Dec 1, 2026', updated:'Dec 1, 2026', opened:0, author:'Sam Lee', parent:$('#lParent').value||null};
+}
+function updateLinkPreview(){
+  if(!linkDraft) return;
+  $('#lPh').hidden=true; $('#lPreview').hidden=false;
+  $('#lPreview').innerHTML = `<div class="lp-scale">${linkBody(linkFromForm(), true)}</div>`;
+  $('#doUpload').disabled=false;
+}
+$('#lUrl').addEventListener('input', onLinkInput);
+$('#lTitle').addEventListener('input', ()=>{ lTitleDirty=true; updateLinkPreview(); });
+['#lKind','#lStatus','#lDesc','#lTags','#lNotes'].forEach(s=>$(s).addEventListener('input', updateLinkPreview));
+$('#lPreview').addEventListener('click', e=>{ e.preventDefault(); });
+function saveLink(){
+  const n = linkFromForm(); n.id='l'+Date.now(); n._new=true;
+  const steps=['Writing pages/'+n.id+'.json (description and notes)','Updating manifest.json and search-index.json','Creating commit "Add link “'+n.title+'”"','Updating refs/heads/main'];
+  $('#linkForm').hidden=true; $('#upForm').hidden=false; $('#drop').hidden=true; $('#upFields').hidden=true; $('#upProgress').hidden=false; $('#doUpload').disabled=true;
+  $('#progList').innerHTML = steps.map(s=>`<li><span class="st"></span>${esc(s)}</li>`).join('');
+  const lis=$$('#progList li'); let i=0;
+  const tick=()=>{ if(i>0){ lis[i-1].className='done'; lis[i-1].querySelector('.st').innerHTML=ic('check'); }
+    if(i<lis.length){ lis[i].className='run'; i++; setTimeout(tick, 380); return; }
+    setTimeout(()=>{ nodes.push(n); $('#uploadScrim').classList.remove('open'); openPage(n.id); toast('Link added (1 commit)'); }, 300); };
+  tick();
+}
+// Pasting a URL anywhere (outside a text field) opens "Add resource → Link"
+document.addEventListener('paste', e=>{
+  if(/INPUT|TEXTAREA/.test(document.activeElement.tagName) || $('#connect').classList.contains('open')) return;
+  const t=(e.clipboardData?.getData('text')||'').trim(); if(!/^https?:\/\/\S+$/.test(t)) return;
+  e.preventDefault(); openUpload(null,null,'link'); $('#lUrl').value=t; onLinkInput();
+});
+$('#uploadBtn').onclick=()=>openUpload(); $('#sideUpload').onclick=()=>openUpload();
+$('#drop').onclick=e=>{ if(e.target.id==='useSample') return; $('#fileInput').click(); };
+$('#changeFile').onclick=()=>$('#fileInput').click();
+$('#fileInput').onchange=e=>{ const f=e.target.files[0]; if(f) readFile(f); e.target.value=''; };
+['dragover','dragenter'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.add('over');}));
+['dragleave','drop'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.remove('over');}));
+$('#drop').addEventListener('drop', e=>{ const f=e.dataTransfer.files[0]; if(f) readFile(f); });
+// drop anywhere on the window opens upload
+addEventListener('dragover', e=>{ if(e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+addEventListener('drop', e=>{ if(e.target.closest('#drop')) return; const f=e.dataTransfer?.files?.[0]; if(f){ e.preventDefault(); openUpload(); readFile(f); } });
+$('#useSample').onclick=()=>{
+  const html = wikiPage({title:'Release Process Checklist', space:'Marketing Systems', author:'Sam Lee', updated:'Dec 1, 2026', body:`<h2>Before release</h2><ul><li>Freeze the branch</li><li>Run the regression suite</li></ul><h2>After release</h2>${P(LOREM)}`});
+  handleHtml('Release Process Checklist - Marketing Systems - Example Wiki (12_1_2026).html', new Blob([html]).size, html);
+};
+function readFile(f){ const r=new FileReader(); r.onload=()=>handleHtml(f.name, f.size, r.result); r.readAsText(f); }
+function fmtSize(b){ return b>1e6?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB'; }
+function cleanTitle(t){
+  t=(t||'').trim();
+  const parts=t.split(/\s+[-|–]\s+/);
+  if(parts.length>=3 && /confluence|wiki|notion/i.test(parts[parts.length-1])) return parts[0];
+  if(parts.length===2 && t.includes(' | ')) return parts[0];
+  return t;
+}
+function detectSource(html, d){
+  const m = html.slice(0,3000).match(/url:\s*(\S+)/) || html.match(/saved from url=\(\d+\)(\S+)/);
+  if (m) return m[1].replace(/-->$/,'');
+  return d.querySelector('link[rel=canonical]')?.href || d.querySelector('meta[property="og:url"]')?.content || '';
+}
+function handleHtml(name, size, html){
+  upFile={name,size,html};
+  const d=new DOMParser().parseFromString(html,'text/html');
+  const title = cleanTitle(d.title) || name.replace(/\.html?$/i,'');
+  const src = detectSource(html, d);
+  const scripts = (html.match(/<script\b/gi)||[]).length, imgs=(html.match(/data:image\//g)||[]).length;
+  const single = /SingleFile/i.test(html.slice(0,2000));
+  $('#drop').hidden=true; $('#upFields').hidden=false;
+  $('#fName').textContent=name; $('#fSize').textContent=fmtSize(size)+' · '+(d.body?.textContent.trim().split(/\s+/).length||0).toLocaleString()+' words';
+  $('#detected').innerHTML = (single?`<span class="badge">${ic('check')}Saved with SingleFile (self-contained)</span>`:`<span class="badge warn">${ic('warn')}Not a single-file save: external images may not load</span>`)+
+    (imgs?`<span class="badge">${imgs} inline image${imgs>1?'s':''}</span>`:'')+(scripts?`<span class="badge warn">${scripts} script tag${scripts>1?'s':''} will be blocked</span>`:'')+(size>25e6?`<span class="badge warn">Large file</span>`:'');
+  $('#fTitle').value = upReplace? upReplace.title : title;
+  $('#fSource').value = src;
+  $('#fTags').value = '';
+  $('#fCommit').value = (upReplace?'Replace ':'Upload ')+'"'+$('#fTitle').value+'"';
+  const dup = !upReplace && src && nodes.find(n=>n.source && n.source===src);
+  $('#dupAlert').innerHTML = dup? `<div class="alert">${ic('warn')}<div>A page from this source already exists: <b>${esc(dup.title)}</b>.<div class="acts"><button class="btn primary" type="button" onclick="upReplace=byId('${dup.id}');$('#upTitle').textContent='Replace &quot;'+upReplace.title+'&quot; with a new version';$('#doUpload').textContent='Save new version';this.closest('.alert').remove()">Replace it (new version)</button><button class="btn" type="button" onclick="this.closest('.alert').remove()">Upload as a new page</button></div></div></div>` : '';
+  $('#doUpload').disabled=false;
+  showPreview();
+}
+$('#fTitle').addEventListener('input',()=>{ $('#fCommit').value=(upReplace?'Replace ':'Upload ')+'"'+$('#fTitle').value+'"'; });
+$$('[data-pv]').forEach(b=>b.onclick=()=>{ pvMode=b.dataset.pv; $$('[data-pv]').forEach(x=>x.classList.toggle('on',x===b)); showPreview(); });
+$$('input[name=mode]').forEach(r=>r.onchange=()=>{ pvMode = r.value==='clean'?'reader':'original'; $$('[data-pv]').forEach(x=>x.classList.toggle('on',x.dataset.pv===pvMode)); showPreview(); });
+function showPreview(){
+  if(!upFile) return;
+  const f=$('#pvFrame'); f.hidden=false; $('#pvPh').hidden=true;
+  f.srcdoc = pvMode==='reader'? toReader(upFile.html) : withBase(upFile.html);
+  $('#pvLabel').textContent = 'Preview · '+(pvMode==='reader'?'Reader (article only)':'Original as saved')+' · scripts blocked';
+}
+$('#doUpload').onclick=()=>{
+  if(upKind==='link') return saveLink();
+  const title=$('#fTitle').value.trim()||'Untitled', parent=$('#fParent').value||null;
+  const steps = ['Reading file and extracting text for search','Creating blob: pages/p_'+Math.random().toString(36).slice(2,8)+'.html ('+fmtSize(upFile.size)+')','Updating manifest.json and search-index.json','Creating commit "'+$('#fCommit').value+'"','Updating refs/heads/main'];
+  $('#upFields').hidden=true; $('#upProgress').hidden=false; $('#doUpload').disabled=true;
+  $('#progList').innerHTML = steps.map(s=>`<li><span class="st"></span>${esc(s)}</li>`).join('');
+  const lis=$$('#progList li'); let i=0;
+  const tick=()=>{ if(i>0){ lis[i-1].className='done'; lis[i-1].querySelector('.st').innerHTML=ic('check'); }
+    if(i<lis.length){ lis[i].className='run'; i++; setTimeout(tick, 450); return; }
+    setTimeout(()=>{
+      const mode=$('input[name=mode]:checked').value; let html=upFile.html; if(mode==='clean') html=toReader(html);
+      let n;
+      if(upReplace){ n=upReplace; n.updated='Dec 1, 2026'; n.size=fmtSize(upFile.size); }
+      else { n={id:'u'+Date.now(), type:'page', title, parent, author:'Sam Lee', updated:'Dec 1, 2026', size:fmtSize(upFile.size), tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean), source:$('#fSource').value, kind:'upload'}; nodes.push(n); }
+      n.mode=mode; n.allowScripts=$('#fScripts').checked; n._new=true; contents[n.id]=html;
+      $('#uploadScrim').classList.remove('open');
+      openPage(n.id); toast(upReplace?'New version saved (1 commit)':'Page uploaded (1 commit)');
+    }, 350);
+  };
+  tick();
+};
+
+/* ---------- modals, settings, connect ---------- */
+$$('[data-close]').forEach(b=>b.onclick=()=>b.closest('.scrim').classList.remove('open'));
+$$('.scrim').forEach(s=>s.addEventListener('mousedown',e=>{ if(e.target===s) s.classList.remove('open'); }));
+$('#settingsBtn').onclick=()=>$('#settingsScrim').classList.add('open');
+$('#signOut').onclick=()=>{ $('#settingsScrim').classList.remove('open'); showConnect(); };
+$('#newFolder').onclick=()=>{ const t=prompt('Folder name','New folder'); if(t){ state.empty=false; nodes.push({id:'f'+Date.now(),type:'folder',title:t,parent:null,_new:true}); renderTree(); toast('Folder created (manifest.json updated)'); } };
+function showConnect(){ $('#connect').classList.add('open'); $$('#cChecks li').forEach(l=>{ l.className=''; l.querySelector('.st').innerHTML=''; }); $('#cGo').disabled=true; }
+$('#cTest').onclick=()=>{ $$('#cChecks li').forEach((l,i)=>setTimeout(()=>{ l.className='ok'; l.querySelector('.st').innerHTML=ic('check'); if(i===3) $('#cGo').disabled=false; }, 300*(i+1))); };
+$('#cGo').onclick=()=>{ $('#connect').classList.remove('open'); toast('Connected to my-org/resource-hub-content'); };
+$('#toggleSide').onclick=()=>{ const s=$('#sidebar'); if(innerWidth<=820){ s.classList.toggle('mobile-open'); } else s.classList.toggle('collapsed'); setTimeout(()=>{const f=$('#pageFrame'); if(f) fitFrame(f);},50); };
+function closeMobileSide(){ $('#sidebar').classList.remove('mobile-open'); }
+
+/* ---------- mockup switcher ---------- */
+$('#mockBtn').onclick=e=>{ e.stopPropagation(); $('#mockPanel').classList.toggle('open'); };
+const ORIGINAL_NODES = nodes.slice();
+$$('[data-mock]').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.mock; $('#mockPanel').classList.remove('open');
+  $$('.scrim').forEach(s=>s.classList.remove('open')); $('#connect').classList.remove('open'); closeDetails(); sr.classList.remove('open');
+  if(state.empty && k!=='empty'){ state.empty=false; nodes=ORIGINAL_NODES.slice(); }
+  if(k==='connect') return showConnect();
+  if(k==='home'){ state.view='home'; state.current=null; render(); }
+  if(k==='page'){ state.mode='original'; openPage('p4'); }
+  if(k==='reader'){ state.mode='reader'; openPage('p4'); }
+  if(k==='details'){ state.mode='original'; openPage('p4'); state.detailsTab='history'; $('#details').classList.add('open'); renderDetails(); }
+  if(k==='upload'){ openPage('p4'); openUpload('f3'); }
+  if(k==='upload2'){ openPage('p4'); openUpload('f3'); $('#useSample').click(); }
+  if(k==='search'){ state.view='home'; state.current=null; render(); q.value='matching'; setTimeout(()=>{ q.focus(); doSearch(); }, 0); }
+  if(k==='settings'){ $('#settingsScrim').classList.add('open'); }
+  if(k==='empty'){ state.empty=true; nodes=[]; state.view='home'; state.current=null; render(); }
+  if(k==='addlink'||k==='addlink2'){ state.view='home'; state.current=null; render(); openUpload('f6', null, 'link');
+    $('#lUrl').value = k==='addlink' ? 'https://www.youtube.com/watch?v=abc999XYZ11' : 'https://example-corp.atlassian.net/wiki/spaces/OPS/pages/4242/On-call+Runbook';
+    if(k==='addlink2') $('#lParent').value='f5';
+    onLinkInput(); }
+  if(k==='lvideo') openPage('l1');
+  if(k==='larticle') openPage('l3');
+  if(k==='ltool') openPage('l4');
+  if(k==='lnew') openPage('l2');
+});
+
+render();
+showConnect();
+</script>
+</body>
+</html>

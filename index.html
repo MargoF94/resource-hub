@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Resource Hub</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c66e4'/%3E%3Ctext x='16' y='21' font-family='Arial' font-weight='bold' font-size='13' fill='white' text-anchor='middle'%3ERH%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="busy" id="busy"></div>
+
+<!-- ========== CONNECT SCREEN ========== -->
+<section class="connect open" id="connect">
+  <div class="connect-inner">
+    <div class="panel">
+      <div class="logo"><div class="logo-mark">RH</div>Resource Hub</div>
+      <h1>Connect your content repository</h1>
+      <p class="lead">Your pages are stored as HTML files in a private GitHub repository. Paste a token so this browser can read and save them.</p>
+      <form id="cForm" autocomplete="off">
+        <div class="field"><label for="cRepo">Repository (owner/name)</label><input type="text" id="cRepo" placeholder="your-name/resource-hub-content" required></div>
+        <div class="field"><label for="cBranch">Branch</label><input type="text" id="cBranch" value="main" required></div>
+        <div class="field"><label for="cToken">Fine-grained personal access token</label><input type="password" id="cToken" placeholder="github_pat_…" required></div>
+        <label class="check"><input type="checkbox" id="cRemember" checked> Remember on this device (otherwise the token is forgotten when the tab closes)</label>
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center">
+          <button class="btn primary" id="cConnect" type="submit">Connect</button>
+          <button class="linkbtn" id="cDemo" type="button">Try the demo without GitHub</button>
+        </div>
+      </form>
+      <ul class="checks" id="cChecks"></ul>
+      <div id="cInit" hidden style="margin-top:14px">
+        <div class="alert"><svg class="i"><use href="#i-info"/></svg><div>This repository has no <code>manifest.json</code> yet. Initialize it to start using it as your hub.
+          <div class="acts"><button class="btn primary" id="cInitBtn" type="button">Initialize repository</button></div></div></div>
+      </div>
+      <div class="error" id="cError"></div>
+      <div class="lockline"><svg class="i"><use href="#i-lock"/></svg><span>The token stays in this browser and is only sent to <code>api.github.com</code>. It is never stored in this app's public repository.</span></div>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">One-time setup</h3>
+      <ol class="steps">
+        <li><b>Create a private repository</b><span>For example <code>resource-hub-content</code>. It can be completely empty.</span></li>
+        <li><b>Create a fine-grained token</b><span>GitHub → Settings → Developer settings → <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained tokens → Generate new token</a></span></li>
+        <li><b>Repository access: Only select repositories</b><span>Pick your content repository and nothing else.</span></li>
+        <li><b>Permissions</b>
+          <div class="perm"><span>Contents</span><b>Read and write</b></div>
+          <div class="perm"><span>Metadata</span><b>Read-only</b></div></li>
+        <li><b>Paste the token here and connect</b><span>When the token expires, the hub asks for a new one.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ========== TOP BAR ========== -->
+<header class="topbar">
+  <button class="btn subtle icon" id="toggleSide" title="Toggle sidebar" aria-label="Toggle sidebar"><svg class="i"><use href="#i-menu"/></svg></button>
+  <a class="logo" href="#/" style="color:inherit;text-decoration:none"><div class="logo-mark">RH</div><span class="hide-mobile">Resource Hub</span></a>
+  <div class="search">
+    <svg class="i"><use href="#i-search"/></svg>
+    <input id="q" placeholder="Search titles, tags and page text…  ( / )" autocomplete="off" aria-label="Search">
+    <div class="search-results" id="sr"></div>
+  </div>
+  <span class="repo-pill hide-mobile" id="repoPill" title="Connected repository"><span class="dot"></span><span id="repoName"></span></span>
+  <button class="btn primary" id="uploadBtn"><svg class="i"><use href="#i-plus"/></svg><span class="hide-mobile">Add resource</span></button>
+  <button class="btn subtle icon" id="settingsBtn" title="Settings" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+  <div class="avatar" id="avatar" title=""></div>
+</header>
+
+<div class="app">
+  <nav class="sidebar" id="sidebar">
+    <a class="nav-item" data-nav="home" href="#/"><svg class="i"><use href="#i-home"/></svg>Home</a>
+    <a class="nav-item" data-nav="recent" href="#/recent"><svg class="i"><use href="#i-clock"/></svg>Recent</a>
+    <a class="nav-item" data-nav="starred" href="#/starred"><svg class="i"><use href="#i-star"/></svg>Starred<span class="count" id="starCount"></span></a>
+    <div class="side-section" id="contentHeader"><span>Content</span>
+      <span>
+        <button class="btn subtle icon" title="New folder" id="newFolder"><svg class="i"><use href="#i-folder-plus"/></svg></button>
+        <button class="btn subtle icon" title="Add resource" id="sideUpload"><svg class="i"><use href="#i-plus"/></svg></button>
+      </span>
+    </div>
+    <ul class="tree" id="tree"></ul>
+  </nav>
+  <main class="main" id="main"><div class="content" id="content"></div></main>
+  <aside class="details" id="details">
+    <header><h3>Page details</h3><button class="btn subtle icon" id="closeDetails" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="tabs"><button class="on" data-tab="info">Info</button><button data-tab="history">History</button></div>
+    <div id="detailsBody"></div>
+  </aside>
+</div>
+
+<!-- ========== UPLOAD MODAL ========== -->
+<div class="scrim" id="uploadScrim">
+  <div class="modal">
+    <header><h2 id="upTitle">Add resource</h2><button class="btn subtle icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="body">
+      <div class="kind-switch" id="kindSwitch">
+        <button class="kind on" data-kind="html" type="button"><span class="thumb"><svg class="i"><use href="#i-file"/></svg></span><span><b>HTML page</b><small>Upload a saved copy (SingleFile, .zip or folder). Readable offline, even if the site changes.</small></span></button>
+        <button class="kind" data-kind="link" type="button"><span class="thumb"><svg class="i"><use href="#i-link"/></svg></span><span><b>Link</b><small>Save just the URL. Best for videos, web apps, dashboards and live documents.</small></span></button>
+      </div>
+      <div class="upload-grid">
+        <div id="linkForm" hidden>
+          <div class="field"><label for="lUrl">URL</label><div class="url-input"><svg class="i"><use href="#i-link"/></svg><input type="text" id="lUrl" placeholder="Paste a link, e.g. https://www.youtube.com/watch?v=…" autocomplete="off"></div></div>
+          <div id="lDetect"></div>
+          <div id="lFields" hidden>
+            <div class="field"><label for="lTitle">Title</label><input type="text" id="lTitle"></div>
+            <div class="two">
+              <div class="field"><label for="lKind">Type</label><select id="lKind"><option value="video">Video</option><option value="article">Article / blog post</option><option value="doc">Document / docs site</option><option value="tool">Tool / web app</option><option value="course">Course</option><option value="other">Other</option></select></div>
+              <div class="field"><label for="lStatus">Status</label><select id="lStatus"><option value="todo">To watch / read</option><option value="doing">In progress</option><option value="done">Done</option><option value="">No status</option></select></div>
+            </div>
+            <div class="field"><label for="lByline">Author / channel</label><input type="text" id="lByline" placeholder="optional"></div>
+            <div class="field"><label for="lDesc">Description</label><textarea id="lDesc" placeholder="What is this resource about?"></textarea><div class="hint" id="lDescHint"></div></div>
+            <div class="field"><label for="lParent">Location</label><select id="lParent"></select></div>
+            <div class="field"><label for="lTags">Tags</label><input type="text" id="lTags" placeholder="comma separated"></div>
+            <div class="field"><label for="lNotes">My notes <span style="font-weight:400;color:var(--text-muted)">(optional, Markdown)</span></label><textarea id="lNotes" style="height:90px" placeholder="Why are you saving this? What should future-you remember?"></textarea></div>
+          </div>
+        </div>
+        <div id="htmlForm">
+          <input type="file" id="pickFiles" multiple accept=".html,.htm,.xhtml,.zip,image/*,.css,.js,.woff,.woff2,.ttf,.otf" hidden>
+          <input type="file" id="pickFolder" webkitdirectory hidden>
+          <div class="dropzone" id="drop">
+            <svg class="i"><use href="#i-upload"/></svg>
+            <b>Drop a page here</b>
+            A SingleFile <code>.html</code>, a <code>.zip</code>, or an <code>.html</code> together with its <code>_files</code> folder
+            <div class="acts">
+              <button class="btn" type="button" id="pickFilesBtn">Choose file(s)</button>
+              <button class="btn" type="button" id="pickFolderBtn">Choose folder</button>
+            </div>
+          </div>
+          <div id="upLoading" class="loading" hidden>Reading files…</div>
+          <div class="error" id="upError"></div>
+          <div id="upFields" hidden>
+            <div class="filecard"><div class="thumb"><svg class="i"><use href="#i-file"/></svg></div>
+              <div class="t"><b id="fName"></b><small id="fSize"></small></div>
+              <button class="btn subtle" type="button" id="changeFile">Change</button></div>
+            <div class="detected" id="detected"></div>
+            <div id="missingBox"></div>
+            <div id="dupAlert"></div>
+            <div id="upMeta">
+              <div class="field"><label for="fTitle">Title</label><input type="text" id="fTitle"></div>
+              <div class="field"><label for="fParent">Location</label><select id="fParent"></select></div>
+              <div class="field"><label for="fTags">Tags</label><input type="text" id="fTags" placeholder="comma separated, e.g. onboarding, data"></div>
+              <div class="field"><label for="fSource">Source URL</label><input type="text" id="fSource" placeholder="https://…"></div>
+            </div>
+            <div class="field"><label>Store as</label>
+              <label class="choice"><input type="radio" name="mode" value="original" checked><span><b>Original page</b><small>Keep the file exactly as saved. You can still switch to Reader view later.</small></span></label>
+              <label class="choice"><input type="radio" name="mode" value="clean"><span><b>Clean article only</b><small>Remove site menus, scripts and styling; keep the article body. Smaller file.</small></span></label>
+            </div>
+            <label class="check"><input type="checkbox" id="fScripts"> <span>Allow page scripts <span style="color:var(--text-muted)">(they run in an isolated frame with no access to the hub or your token; leave this off unless the page needs it)</span></span></label>
+            <div class="field" style="margin-top:12px"><label for="fCommit">Commit message</label><input type="text" id="fCommit"></div>
+          </div>
+          <div id="upProgress" hidden><h3 style="margin:4px 0">Saving to GitHub…</h3><ul class="progress" id="progList"></ul></div>
+        </div>
+        <div class="preview" id="linkPv" hidden>
+          <div class="bar"><span>Preview · how the link page will look</span></div>
+          <div class="ph" id="lPh">Paste a URL to see the preview</div>
+          <div class="lp-preview compact" id="lPreview" hidden></div>
+        </div>
+        <div class="preview" id="htmlPv">
+          <div class="bar"><span id="pvLabel">Preview</span>
+            <div class="seg" style="height:26px"><button class="on" data-pv="original" type="button">Original</button><button data-pv="reader" type="button">Reader</button></div></div>
+          <div class="ph" id="pvPh">The preview appears here after you choose a page</div>
+          <iframe id="pvFrame" hidden sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Preview"></iframe>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <span class="left" id="upFoot"><svg class="i"><use href="#i-git"/></svg><span>Saved as one commit</span></span>
+      <button class="btn subtle" data-close type="button">Cancel</button>
+      <button class="btn primary" id="doUpload" disabled type="button">Upload</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ========== EDIT DETAILS / NEW FOLDER MODAL ========== -->
+<div class="scrim" id="editScrim">
+  <form class="modal sm" id="editForm">
+    <header><h2 id="editTitle">Edit details</h2><button class="btn subtle icon" data-close type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="body">
+      <div class="field"><label for="eTitle">Title</label><input type="text" id="eTitle" required></div>
+      <div id="eLinkOnly">
+        <div class="field"><label for="eUrl">URL</label><input type="text" id="eUrl"></div>
+        <div class="two">
+          <div class="field"><label for="eKind">Type</label><select id="eKind"><option value="video">Video</option><option value="article">Article / blog post</option><option value="doc">Document / docs site</option><option value="tool">Tool / web app</option><option value="course">Course</option><option value="other">Other</option></select></div>
+          <div class="field"><label for="eByline">Author / channel</label><input type="text" id="eByline"></div>
+        </div>
+        <div class="field"><label for="eDesc">Description</label><textarea id="eDesc"></textarea></div>
+      </div>
+      <div class="field"><label for="eParent">Location</label><select id="eParent"></select></div>
+      <div class="field" id="eTagsWrap"><label for="eTags2">Tags</label><input type="text" id="eTags2" placeholder="comma separated"></div>
+      <div id="ePageOnly">
+        <div class="field"><label for="eSource">Source URL</label><input type="text" id="eSource"></div>
+        <label class="check"><input type="checkbox" id="eScripts"> Allow page scripts (isolated frame)</label>
+      </div>
+    </div>
+    <footer><button class="btn subtle" data-close type="button">Cancel</button><button class="btn primary" type="submit" id="eSave">Save</button></footer>
+  </form>
+</div>
+
+<!-- ========== SETTINGS MODAL ========== -->
+<div class="scrim" id="settingsScrim">
+  <div class="modal sm">
+    <header><h2>Settings</h2><button class="btn subtle icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <div class="body">
+      <h4 style="margin:6px 0 10px">Connection</h4>
+      <dl class="kv" style="padding:0 0 8px" id="sConn"></dl>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="sSwitch" type="button">Change repository or token</button></div>
+      <h4 style="margin:22px 0 10px">Display</h4>
+      <div class="field"><label for="sView">Default view for pages</label><select id="sView"><option value="original">Original</option><option value="reader">Reader</option></select></div>
+    </div>
+    <footer>
+      <button class="btn danger" id="signOut" style="margin-right:auto" type="button"><svg class="i"><use href="#i-logout"/></svg>Sign out (forget token)</button>
+      <button class="btn primary" data-close type="button">Done</button>
+    </footer>
+  </div>
+</div>
+
+<div class="menu" id="menu"></div>
+<div class="toast" id="toast"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/></symbol>
+  <symbol id="i-folder-plus" viewBox="0 0 16 16"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z M8 7v4 M6 9h4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.8h5l3 3v9.4H4z M9 1.8v3h3 M6 8.5h4 M6 11h4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.5L8 2.5l5.5 5 M4 6.5V13.5h8V6.5 M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 10.5V2.5 M4.8 5.5L8 2.3l3.2 3.2 M2.5 10.5v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.5v8 M4.8 7.5L8 10.7l3.2-3.2 M2.5 10.5v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2 M8 12.5v2 M1.5 8h2 M12.5 8h2 M3.4 3.4l1.4 1.4 M11.2 11.2l1.4 1.4 M3.4 12.6l1.4-1.4 M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v4 M8 4.9v.1"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7 M13.5 2.5L7.5 8.5 M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01 M8 8h.01 M12.5 8h.01" stroke-width="2.6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10 M3 8h10"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8 M12 4l-8 8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4h11 M2.5 8h11 M2.5 12h11"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+  <symbol id="i-git" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="6" r="1.5"/><path d="M4.5 5v6 M11.5 7.5c0 2.5-3 2.5-6.2 3.8"/></symbol>
+  <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9 M2.3 2.5v2.6h2.6 M8 5v3.2l2 1.3"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3-8 8h-3v-3z"/></symbol>
+  <symbol id="i-move" viewBox="0 0 16 16"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z M7 8.5h4 M9.5 7l1.5 1.5L9.5 10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4.5h11 M6 4.5V3h4v1.5 M4 4.5l.7 9h6.6l.7-9"/></symbol>
+  <symbol id="i-replace" viewBox="0 0 16 16"><path d="M2.5 6a5.5 5.5 0 0 1 10-2 M12.8 1.8v2.6h-2.6 M13.5 10a5.5 5.5 0 0 1-10 2 M3.2 14.2v-2.6h2.6"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 16 16"><path d="M6 13.5H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1H6 M10.5 11L13.5 8l-3-3 M13.5 8h-7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.5 M8 12v.1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2l-1 1 M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2l1-1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="2"/><path d="M6.8 6v4l3.4-2z"/></symbol>
+  <symbol id="i-playfill" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16"><path d="M3 2.5h10v11H3z M5.5 5.5h5 M5.5 8h5 M5.5 10.5h3"/></symbol>
+  <symbol id="i-tool" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12 M5 9l1.5 1.5L5 12 M8 12h3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3 M4 7l4-4 4 4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 3v10 M4 9l4 4 4-4"/></symbol>
+</svg>
+
+<script type="module" src="assets/js/main.js"></script>
+</body>
+</html>
