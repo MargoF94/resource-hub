@@ -28,14 +28,16 @@ Resource Hub: a static, single-user, Confluence-style library for saved web page
 | `assets/js/main.js` | State (`S`), hash routing (`#/p/<id>`), all views and actions (~1500 lines) |
 | `assets/js/github.js` | `GitHubBackend`: REST client, atomic multi-file commits via Git Data API (blobs → tree → commit → ref) |
 | `assets/js/demo.js` | `DemoBackend`: same interface as `GitHubBackend`, in memory |
-| `assets/js/importer.js` | File / zip / folder import, inlines local assets as data URIs, charset decoding, Reader extraction, text extraction |
+| `assets/js/importer.js` | File / zip / folder import, inlines local assets as data URIs, charset decoding, Reader extraction + `READER_CSS`, `restyleReader()`, text extraction |
+| `assets/js/editor.js` | Page editor helpers: `serializeDoc`, `foldData`/`unfoldData` for the HTML tab, `normalizeLinkUrl`, `Picker` (Remove blocks). UI and saving are in `main.js` (`startEdit`, `renderEditor`, `saveEdit`) |
 | `assets/js/links.js` | URL detection (YouTube / Vimeo / Loom), oEmbed, embeds, timestamps, link kinds and status |
 | `assets/js/markdown.js` | Small, escaping Markdown renderer for notes |
 | `assets/js/util.js` | `$`, `$$`, `esc`, `ic`, ids, formatters, `store` (localStorage) / `session` |
 | `design/mockup.html` | Original clickable mockup (reference only; not loaded by the app) |
 
-Backend interface (both backends): `connect()`, `getHead()`, `readFile(path, ref)`, `loadManifest()`,
+Backend interface (both backends): `connect()`, `getHead()`, `readFile(path, ref)`, `readBlob(path, ref)`, `loadManifest()`,
 `init(files, msg)`, `commit(changes, msg)`, `history(path)`. Keep them in sync when adding methods.
+A change is `{ path, content }` (text), `{ path, base64 }` (binary, e.g. thumbnails) or `{ path, content: null }` (delete).
 
 ## Conventions and invariants
 - Plain HTML/CSS/ES modules. Don't add a bundler or framework. The only external script is JSZip, lazy-loaded
@@ -48,6 +50,10 @@ Backend interface (both backends): `connect()`, `getHead()`, `readFile(path, ref
   - Only YouTube/Vimeo/Loom oEmbed endpoints are ever fetched. Other link URLs must never be contacted (they may be internal).
 - CSS class names are global and short (`.kind`, `.node`, `.thumb`…). Scope new rules under their container to
   avoid collisions (a `.kind` collision between the Add-resource cards and the tree icons was fixed on import).
+- `assets/app.css` uses **CRLF** line endings (the other files use LF). Keep CRLF when editing it.
+- While the page editor is open, `render()` must not rebuild `#content` (it would drop unsaved edits); it checks `S.edit`.
+  Leaving the page asks first (`leaveEdit()`), also on reload (`beforeunload`).
+- Editor helper nodes injected into the edited page carry `data-rh-editor` and are stripped by `serializeDoc()`.
 - Commit messages: imperative summary line, short body explaining why.
 
 ## Deploying
@@ -55,11 +61,15 @@ Pages: **Settings → Pages → Deploy from a branch → `main` / `(root)`**. `.
 The site URL will be `https://<owner>.github.io/resource-hub/`; all asset paths are relative, so the subpath works.
 
 ## Status (as of 2026-12-01)
-Done (v1): connect/init content repo, folder tree with drag-and-drop/reorder, star, recent, search
+Done (v1): connect/init content repo, folder tree with drag-and-drop (before/after/inside), star, recent, search
 (substring over title/tags/URL + full text from `search-index.json`), Original/Reader views, upload of
 SingleFile/.zip/folder with asset inlining, duplicate detection and replace, version history with view/restore,
 link resources (embeds, notes, key moments, highlights, how-to steps, status, Up next, attached saved copy),
 paste-a-URL-anywhere, light/dark theme, demo mode.
+Added Dec 1, 2026: page editor (Visual + HTML tabs, Remove blocks), resizable sidebar (`rh.sideWidth` in localStorage),
+sticky page header that shows the title once it scrolls away, new Reader/Clean-article style (light + dark, CJK-friendly),
+custom link thumbnails (`cover` on the node, image file in `pages/`), thumbnails in home/list rows.
+Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable).
 
 Designed in `design/architecture.md` but **not implemented** (candidates for next work):
 - MiniSearch for ranked full-text search (currently plain substring matching in `doSearch()` in `main.js`).

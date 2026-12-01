@@ -296,7 +296,43 @@ function findArticle(doc) {
   return doc.body;
 }
 
-export const READER_CSS = `body{margin:0;background:#fff;color:#172b4d;font:16px/1.7 -apple-system,"Segoe UI",system-ui,Roboto,"Hiragino Sans","Yu Gothic UI",sans-serif}
+// Stylesheet of Reader view and of "Clean article" pages. Follows the system light/dark setting like the hub.
+// Clean articles keep a copy of it in the stored file; restyleReader() swaps in the current one when shown.
+export const READER_CSS = `:root{color-scheme:light dark;--bg:#fff;--text:#2c3e5d;--heading:#172b4d;--muted:#626f86;--border:#dcdfe4;--sunken:#f7f8f9;--code:#f1f2f4;--link:#0c66e4;--link-line:rgba(12,102,228,.35);--link-bg:#e9f2ff;--mark:#fff59d}
+@media (prefers-color-scheme:dark){:root{--bg:#1d2125;--text:#dee4ea;--heading:#f1f2f4;--muted:#9fadbc;--border:#38414a;--sunken:#22272b;--code:#2c333a;--link:#579dff;--link-line:rgba(87,157,255,.4);--link-bg:#1c2b41;--mark:#5c4b00}}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,"Helvetica Neue","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,"Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;line-break:strict;overflow-wrap:break-word}
+article{max-width:48em;margin:0 auto;padding:40px 36px 80px}
+article>:first-child{margin-top:0}
+h1,h2,h3,h4,h5,h6{color:var(--heading);font-weight:700;line-height:1.35;margin:1.9em 0 .5em}
+h1{font-size:2em;line-height:1.25;margin-top:.4em}h2{font-size:1.5em}h3{font-size:1.25em}h4{font-size:1.1em}h5,h6{font-size:1em}
+p{margin:0 0 .85em}
+ul,ol{margin:0 0 1.1em;padding-left:1.6em}
+li{margin:.4em 0;padding-left:.25em}
+li>ul,li>ol{margin:.4em 0 0}
+li::marker{color:var(--heading)}
+li>p{margin:0}
+strong,b{color:var(--heading);font-weight:700}
+a{color:var(--link);text-decoration:underline;text-decoration-color:var(--link-line);text-decoration-thickness:1px;text-underline-offset:.22em;border-radius:3px}
+a:hover{text-decoration-color:currentColor;background:var(--link-bg)}
+img{max-width:100%;height:auto;vertical-align:middle;border-radius:4px}
+p>img:only-child,figure img,article>img{display:block;margin:1.4em 0;border:1px solid var(--border);border-radius:12px}
+figure{margin:1.5em 0}figcaption{color:var(--muted);font-size:.875em;margin-top:.5em}
+blockquote{margin:1.4em 0;padding:.7em 1.1em;border-left:3px solid var(--link);background:var(--sunken);border-radius:0 8px 8px 0}
+blockquote>:last-child{margin-bottom:0}
+table{border-collapse:collapse;margin:1.5em 0;font-size:.9375em;line-height:1.6;display:block;max-width:100%;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:.6em .85em;text-align:left;vertical-align:top}
+th{background:var(--sunken);color:var(--heading);font-weight:600}
+td>:last-child,th>:last-child{margin-bottom:0}
+code,kbd,samp,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.875em;background:var(--code);border-radius:4px;padding:.15em .4em}
+pre{background:var(--code);border:1px solid var(--border);border-radius:8px;padding:14px 16px;overflow:auto;font-size:.875em;line-height:1.6;margin:1.3em 0}
+pre code{background:none;padding:0;font-size:1em}
+hr{border:0;border-top:1px solid var(--border);margin:2.5em 0}
+mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 .1em}
+@media (max-width:640px){body{font-size:15px}article{padding:24px 18px 60px}}`;
+// The stylesheet clean articles were saved with before Dec 2026; recognized so they get the current one.
+const LEGACY_READER_CSS = `body{margin:0;background:#fff;color:#172b4d;font:16px/1.7 -apple-system,"Segoe UI",system-ui,Roboto,"Hiragino Sans","Yu Gothic UI",sans-serif}
 article{max-width:780px;margin:0 auto;padding:32px 28px 60px}
 h1,h2,h3,h4{line-height:1.3;margin:1.6em 0 .5em}h1{font-size:28px}h2{font-size:22px}h3{font-size:18px}
 p,ul,ol{margin:0 0 1em}img{max-width:100%;height:auto;border-radius:4px}
@@ -304,6 +340,14 @@ table{border-collapse:collapse;width:100%;margin:1em 0;font-size:14px;display:bl
 blockquote{margin:1em 0;padding:4px 16px;border-left:3px solid #0c66e4;color:#44546f}
 code,pre{font-family:ui-monospace,Consolas,monospace;background:#f1f2f4;border-radius:4px}code{padding:1px 5px;font-size:.9em}pre{padding:12px;overflow:auto}pre code{padding:0;background:none}
 a{color:#0c66e4}hr{border:0;border-top:1px solid #dcdfe4;margin:2em 0}`;
+const readerStyle = () => `<style data-rh-reader>${READER_CSS}</style>`;
+
+/** Replaces the Reader stylesheet stored in a clean article with the current one. Other pages are returned unchanged. */
+export function restyleReader(html) {
+  const legacy = `<style>${LEGACY_READER_CSS}</style>`;
+  if (html.includes(legacy)) return html.replace(legacy, readerStyle);
+  return html.replace(/<style data-rh-reader(?:="")?>[\s\S]*?<\/style>/, readerStyle);
+}
 
 export function toReader(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -313,7 +357,7 @@ export function toReader(html) {
     e.removeAttribute('style'); e.removeAttribute('class'); e.removeAttribute('id');
     for (const a of [...e.attributes]) if (/^on/i.test(a.name)) e.removeAttribute(a.name);
   });
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>${READER_CSS}</style></head><body><article>${root.innerHTML}</article></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank">${readerStyle()}</head><body><article>${root.innerHTML}</article></body></html>`;
 }
 
 export function extractText(html, doc) {

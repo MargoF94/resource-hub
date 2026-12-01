@@ -157,7 +157,24 @@ Home gets an **Up next** card (links that are *to watch/read* or *in progress*).
 * `pages/<id>.json`: `{ description, notes (Markdown), moments: [{ t: 135, text }], highlights: [{ quote, where }], howto: [] }`
 * `search-index.json`: title + description + notes + moments/highlights text, so links are searchable like pages.
 * An optional saved copy is stored as `pages/<id>.html`, which makes a link work like a page with a "Live" tab.
+* A custom thumbnail is stored as an image file `pages/<id>.thumb.<webp|jpg|png|gif>` (images larger than 1600×1200 or 400 KB
+  are downscaled to WebP in the browser) and recorded as `cover: { file, type, at }` on the node; an image address the user
+  picks is recorded as `cover: { url }`. `thumb` stays the automatic (oEmbed) thumbnail, used when there is no `cover`.
 * "Last opened" and "opened N times" are kept per browser in `localStorage`, not committed.
+
+## 6c. Editing saved pages, implemented
+
+* **Edit** on an HTML page opens the stored file in the same sandboxed frame (`allow-same-origin`, never `allow-scripts`),
+  with `designMode` on. Page scripts don't run while editing.
+* Toolbar: undo/redo, text style (paragraph, headings, quote, code block), bold/italic/underline/strikethrough, highlight,
+  lists, links (only `https:`, `mailto:` and `#` addresses), clear formatting, and **Remove blocks**: point at an element,
+  ↑/↓ to widen or narrow, click to delete. Removals have their own undo stack because the browser's delete command merges
+  neighbouring blocks.
+* **HTML** tab: the raw source in a textarea. Long base64 data URIs are folded into `[[rh-data N · type · size]]` placeholders
+  and restored on save, so SingleFile pages stay readable.
+* Save = one commit (page file, manifest `updatedAt`/`size`, search index), so the previous version stays in History.
+* Clean articles carry the Reader stylesheet inside the file. `restyleReader()` swaps in the current stylesheet when one is
+  shown or opened in the editor, so style updates reach pages uploaded earlier.
 
 ## 7. Decisions (Dec 1, 2026)
 

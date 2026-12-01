@@ -29,7 +29,7 @@ export class GitHubBackend {
     this.label = `${owner}/${name}`;
   }
 
-  async req(path, { method = 'GET', body, raw = false } = {}) {
+  async req(path, { method = 'GET', body, raw = false, blob = false } = {}) {
     let res;
     try {
       res = await fetch(API + path, {
@@ -37,7 +37,7 @@ export class GitHubBackend {
         cache: 'no-store',
         headers: {
           Authorization: `Bearer ${this.token}`,
-          Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+          Accept: raw || blob ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
           ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,
@@ -58,7 +58,7 @@ export class GitHubBackend {
       throw new ApiError(msg, res.status);
     }
     if (res.status === 204) return null;
-    return raw ? res.text() : res.json();
+    return blob ? res.blob() : raw ? res.text() : res.json();
   }
 
   repoPath(p = '') { return `/repos/${encodeURIComponent(this.owner)}/${encodeURIComponent(this.repo)}${p}`; }
@@ -96,6 +96,15 @@ export class GitHubBackend {
       throw e;
     }
   }
+  /** Reads a binary file (e.g. an image) as a Blob, or null when it doesn't exist. */
+  async readBlob(path, ref) {
+    try {
+      return await this.req(this.repoPath(`/contents/${encPath(path)}?ref=${encodeURIComponent(ref || this.head || this.branch)}`), { blob: true });
+    } catch (e) {
+      if (e.status === 404) return null;
+      throw e;
+    }
+  }
 
   /** Loads manifest.json at the branch head. Returns null when not initialized. */
   async loadManifest() {
@@ -121,15 +130,17 @@ export class GitHubBackend {
 
   /**
    * Atomic multi-file commit.
-   * changes: [{ path, content }]; content === null deletes the file.
+   * changes: [{ path, content }] for text, [{ path, base64 }] for binary; content === null deletes the file.
    */
   async commit(changes, message) {
     const parent = this.head || await this.getHead();
     if (!parent) throw new ApiError('The repository is empty. Initialize it first.', 409);
     const parentCommit = await this.req(this.repoPath(`/git/commits/${parent}`));
     const tree = await Promise.all(changes.map(async (c) => {
-      if (c.content == null) return { path: c.path, mode: '100644', type: 'blob', sha: null };
-      const blob = await this.req(this.repoPath('/git/blobs'), { method: 'POST', body: { content: c.content, encoding: 'utf-8' } });
+      // { content: string } text file · { base64: string } binary file · content null and no base64 = delete
+      if (c.content == null && c.base64 == null) return { path: c.path, mode: '100644', type: 'blob', sha: null };
+      const body = c.base64 != null ? { content: c.base64, encoding: 'base64' } : { content: c.content, encoding: 'utf-8' };
+      const blob = await this.req(this.repoPath('/git/blobs'), { method: 'POST', body });
       return { path: c.path, mode: '100644', type: 'blob', sha: blob.sha };
     }));
     const newTree = await this.req(this.repoPath('/git/trees'), { method: 'POST', body: { base_tree: parentCommit.tree.sha, tree } });

@@ -5,14 +5,17 @@ and read it later. The app runs on **GitHub Pages**. Your pages are stored in a 
 and read with a personal access token. There's no server.
 
 - Upload a **SingleFile** `.html`, a **.zip**, or an **`.html` + `_files` folder**. Local images, CSS and fonts are inlined into one self-contained file.
-- **Original** view (exactly as saved) or **Reader** view (article only, site menus removed).
-- Folder tree with drag-and-drop moves, reordering, star, recent, and full-text search.
+- **Original** view (exactly as saved) or **Reader** view (article only, site menus removed, easy-to-read typography that follows your light/dark setting).
+- **Edit** saved pages in place: fix text, add headings, lists, links and highlights, delete clutter (menus, ads, banners) with **Remove blocks**, or edit the **HTML** source. Each save is a new version.
+- Folder tree: drag an item onto the top or bottom edge of another to reorder, onto the middle to move it inside. Star, recent, and full-text search.
+- The sidebar can be resized (drag its edge; double-click to reset), and the page header stays visible while you scroll.
 - Every change is a git commit, so each page has **version history** with view and restore.
 - Uploaded pages are rendered in a sandboxed frame. Their scripts are blocked unless you allow them, and even then they can't reach your token.
 - **Links** (URL only) for videos, web apps and live documents:
   - YouTube, Vimeo and Loom links fill in their title and thumbnail automatically and play inside the hub. Other URLs are never contacted, so internal links stay private.
   - Each link page has Markdown **notes**, plus **key moments** (clickable timestamps) for videos, **highlights** for articles, or **how-to steps** for tools.
   - Links also have a status (to watch/read → done), an "Up next" list on the home page, and an optional attached **saved HTML copy**.
+  - Set your own **thumbnail** for any link: upload, paste (Ctrl+V) or drop an image, or use an image address. Thumbnails also show in the home lists.
   - Paste a URL anywhere in the app to add it.
 
 Try it without GitHub: open the app and click **Try the demo without GitHub**.
@@ -54,6 +57,7 @@ resource-hub-content/   (private)
   search-index.json     plain text per page for search
   pages/p_xxxxxx.html   one self-contained HTML file per page
   pages/l_xxxxxx.json   details and notes of a link (+ optional l_xxxxxx.html saved copy)
+  pages/l_xxxxxx.thumb.webp   custom thumbnail of a link (optional; .jpg/.png/.gif also possible)
 ```
 Moving or renaming only changes `manifest.json`, so page files keep stable names.
 
@@ -69,7 +73,8 @@ index.html              app shell
 assets/app.css          styles (light + dark)
 assets/js/main.js       state, routing, views, actions
 assets/js/github.js     GitHub REST API client (atomic commits through the Git Data API)
-assets/js/importer.js   file/zip/folder import, asset inlining, Reader extraction
+assets/js/importer.js   file/zip/folder import, asset inlining, Reader extraction and Reader stylesheet
+assets/js/editor.js     page editor helpers (serialize, HTML-view folding, Remove blocks picker)
 assets/js/links.js      link detection, oEmbed lookups, embeds, timestamps
 assets/js/markdown.js   small safe Markdown renderer for notes
 assets/js/demo.js       in-memory demo backend

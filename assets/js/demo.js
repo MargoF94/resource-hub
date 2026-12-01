@@ -114,12 +114,13 @@ export class DemoBackend {
     return files;
   }
   async readFile(path, ref) { await tick(); return this.snapshot(ref || this.head)[path] ?? null; }
+  async readBlob(path, ref) { const v = await this.readFile(path, ref); return v == null ? null : (await fetch(v)).blob(); }
   async loadManifest() { const t = await this.readFile(MANIFEST); return t ? JSON.parse(t) : null; }
   async init(files, message) { return this.commit(files, message); }
   async commit(changes, message) {
     await tick(300);
     const c = { sha: this.sha(), message, author: 'demo', date: new Date().toISOString(), changes: {} };
-    for (const ch of changes) c.changes[ch.path] = ch.content;
+    for (const ch of changes) c.changes[ch.path] = ch.base64 != null ? `data:application/octet-stream;base64,${ch.base64}` : ch.content;
     this.commits.push(c); this.head = c.sha;
     return c.sha;
   }
