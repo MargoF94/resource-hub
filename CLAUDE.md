@@ -1,0 +1,71 @@
+# CLAUDE.md
+
+Notes for Claude sessions picking up this project. User-facing docs are in `README.md`; the design
+rationale and storage formats are in `design/architecture.md` (read section 7 "Decisions" first).
+
+## What this is
+Resource Hub: a static, single-user, Confluence-style library for saved web pages and links.
+- **App repo** (this one, public) is served by **GitHub Pages** from the branch root. No backend, no build step.
+- **Content** lives in a separate **private** repo (e.g. `resource-hub-content`) that the browser reads and
+  writes through the GitHub REST API with a fine-grained PAT the user pastes in. Every save is one commit.
+- Content layout: `manifest.json` (tree + metadata, single source of truth), `search-index.json`,
+  `pages/p_*.html` (saved pages), `pages/l_*.json` (link details/notes, optional `l_*.html` saved copy).
+  Files are flat by id; move/rename only touches `manifest.json`.
+
+## Run and test
+- `python3 -m http.server 5173`, then open http://localhost:5173 (ES modules don't load from `file://`).
+  `.claude/launch.json` has the same config for the desktop app preview.
+- No test suite. Smoke-test in the browser with **"Try the demo without GitHub"** (in-memory `DemoBackend`,
+  sample folders/pages/links, nothing persisted). In a cloud session, drive it with Playwright, e.g. click
+  `Try the demo`, open `#/p/p_match`, open `#uploadBtn` (Add resource), and check for `pageerror`s.
+- `node --check assets/js/*.js` is a quick syntax check.
+
+## Code map
+| File | Role |
+|---|---|
+| `index.html` | App shell, dialogs, SVG icon sprite (`#i-*`, used via `ic(name)`) |
+| `assets/app.css` | All styles, light + dark via CSS variables |
+| `assets/js/main.js` | State (`S`), hash routing (`#/p/<id>`), all views and actions (~1500 lines) |
+| `assets/js/github.js` | `GitHubBackend`: REST client, atomic multi-file commits via Git Data API (blobs → tree → commit → ref) |
+| `assets/js/demo.js` | `DemoBackend`: same interface as `GitHubBackend`, in memory |
+| `assets/js/importer.js` | File / zip / folder import, inlines local assets as data URIs, charset decoding, Reader extraction, text extraction |
+| `assets/js/links.js` | URL detection (YouTube / Vimeo / Loom), oEmbed, embeds, timestamps, link kinds and status |
+| `assets/js/markdown.js` | Small, escaping Markdown renderer for notes |
+| `assets/js/util.js` | `$`, `$$`, `esc`, `ic`, ids, formatters, `store` (localStorage) / `session` |
+| `design/mockup.html` | Original clickable mockup (reference only; not loaded by the app) |
+
+Backend interface (both backends): `connect()`, `getHead()`, `readFile(path, ref)`, `loadManifest()`,
+`init(files, msg)`, `commit(changes, msg)`, `history(path)`. Keep them in sync when adding methods.
+
+## Conventions and invariants
+- Plain HTML/CSS/ES modules. Don't add a bundler or framework. The only external script is JSZip, lazy-loaded
+  from cdnjs in `importer.js` when a `.zip` is imported.
+- **Security, don't regress:**
+  - Never commit a token. The PAT lives only in `localStorage` ("Remember") or `sessionStorage` and is sent only to `api.github.com`.
+  - Uploaded HTML renders in `<iframe sandbox>`. Default: no `allow-scripts`. With per-page "Allow scripts":
+    `allow-scripts` **without** `allow-same-origin`. Never combine the two.
+  - Escape all user/manifest text with `esc()` before putting it into `innerHTML`.
+  - Only YouTube/Vimeo/Loom oEmbed endpoints are ever fetched. Other link URLs must never be contacted (they may be internal).
+- CSS class names are global and short (`.kind`, `.node`, `.thumb`…). Scope new rules under their container to
+  avoid collisions (a `.kind` collision between the Add-resource cards and the tree icons was fixed on import).
+- Commit messages: imperative summary line, short body explaining why.
+
+## Deploying
+Pages: **Settings → Pages → Deploy from a branch → `main` / `(root)`**. `.nojekyll` must stay at the root.
+The site URL will be `https://<owner>.github.io/resource-hub/`; all asset paths are relative, so the subpath works.
+
+## Status (as of 2026-12-01)
+Done (v1): connect/init content repo, folder tree with drag-and-drop/reorder, star, recent, search
+(substring over title/tags/URL + full text from `search-index.json`), Original/Reader views, upload of
+SingleFile/.zip/folder with asset inlining, duplicate detection and replace, version history with view/restore,
+link resources (embeds, notes, key moments, highlights, how-to steps, status, Up next, attached saved copy),
+paste-a-URL-anywhere, light/dark theme, demo mode.
+
+Designed in `design/architecture.md` but **not implemented** (candidates for next work):
+- MiniSearch for ranked full-text search (currently plain substring matching in `doSearch()` in `main.js`).
+- DOMPurify for Reader mode (`toReader()` strips tags/attributes by hand; output still renders in the sandbox).
+- IndexedDB cache of page HTML keyed by blob SHA, and manifest ETag / `If-None-Match` caching.
+- Optional later: Cloudflare Worker proxy + GitHub OAuth instead of pasted PATs.
+
+Concurrency: commits fast-forward from the last known head; if the content repo changed elsewhere, GitHub
+returns 422 and the user is told to reload. There is no automatic merge.
