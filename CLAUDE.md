@@ -82,7 +82,9 @@ still saved with the SingleFile extension and uploaded through Add resource.
 Tags (Dec 2, 2026): `#/tags/<tag>,<tag>` is the Tags view (`renderTags`/`refreshTagResults`; match all or any).
 Tag chips everywhere are links made by `tagChips()`. Tags are stored per node as `tags: []` and can't contain commas.
 Search lists matching tags first; a query starting with `#` searches tags only.
-Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable); renaming or merging tags.
+Tags view → "Edit tags": `renameTag()` (renaming to an existing tag, any capitals, merges after a confirm) and `deleteTag()`
+change every node's `tags` in one manifest commit; tags aren't in `search-index.json`, so nothing else changes.
+Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable).
 
 Designed in `design/architecture.md` but **not implemented** (candidates for next work):
 - MiniSearch for ranked full-text search (currently plain substring matching in `doSearch()` in `main.js`).

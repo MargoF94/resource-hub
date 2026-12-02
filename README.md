@@ -8,7 +8,7 @@ and read with a personal access token. There's no server.
 - **Original** view (exactly as saved) or **Reader** view (article only, site menus removed, easy-to-read typography that follows your light/dark setting). Headings, bold, code and note/warning panels are kept even when a site draws them only with CSS. "Clean article only" uploads use the same conversion.
 - **Edit** saved pages in place: fix text, add headings, lists, links and highlights, delete clutter (menus, ads, banners) with **Remove blocks**, or edit the **HTML** source. Each save is a new version.
 - Folder tree: drag an item onto the top or bottom edge of another to reorder, onto the middle to move it inside. Star, recent, and full-text search.
-- **Tags**: pick them from a searchable drop-down (choose several, or type a new one). Click any tag, or open **Tags** in the sidebar, to see everything with that tag; combine tags with *Match all* / *Match any*. In the search box, matching tags are listed first, and `#name` searches tags only.
+- **Tags**: pick them from a searchable drop-down (choose several, or type a new one). Click any tag, or open **Tags** in the sidebar, to see everything with that tag; combine tags with *Match all* / *Match any*. **Edit tags** on that page renames, merges or deletes a tag on every resource that has it. In the search box, matching tags are listed first, and `#name` searches tags only.
 - The sidebar can be resized (drag its edge; double-click to reset), and the page header stays visible while you scroll.
 - Every change is a git commit, so each page has **version history** with view and restore.
 - Uploaded pages are rendered in a sandboxed frame. Their scripts are blocked unless you allow them, and even then they can't reach your token.

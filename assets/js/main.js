@@ -21,6 +21,7 @@ const S = {
   view: 'home', current: null, version: null, mode: 'original', detailsTab: 'info', flash: null,
   linkTab: 'overview', player: null, editing: null,
   tagSel: [], tagAny: false, tagPicker: null,   // Tags view: chosen tags, match any instead of all
+  tagEdit: false, tagBusy: false,               // Tags view: editing the tag list, a rename/delete is being saved
   edit: null,                    // page editor session, see startEdit()
   starred: new Set(store.get(K.starred, [])),
   recent: store.get(K.recent, []),
@@ -552,10 +553,64 @@ function refreshTagResults() {
     ? `<div class="card" style="margin-bottom:20px"><h2>${ic('tag')}${list.length} resource${list.length === 1 ? '' : 's'} tagged ${named}</h2>
         ${list.map((n) => rowHtml(n, tagChips(n.tags, sel, 4))).join('') || `<div class="home-empty-row">Nothing has ${S.tagAny ? 'any' : 'all'} of these tags.</div>`}</div>`
     : '')
-    + `<div class="card"><h2>${ic('tag')}All tags <span style="font-weight:400;color:var(--text-muted)">· ${all.length}</span></h2>
-      <div class="tag-cloud">${all.map(([t, c]) => `<button type="button" class="tag big ${sel.some((s) => sameTag(s, t)) ? 'on' : ''}" data-tagtoggle="${esc(t)}" aria-pressed="${sel.some((s) => sameTag(s, t))}">${esc(t)}<span>${c}</span></button>`).join('')
-        || '<div class="home-empty-row">No tags yet. Add them when you upload a page or save a link, or later with "Edit details".</div>'}</div></div>`;
+    + `<div class="card"><h2>${ic('tag')}All tags <span style="font-weight:400;color:var(--text-muted)">· ${all.length}</span>
+        ${all.length ? `<button type="button" class="btn ${S.tagEdit ? 'primary' : 'subtle'} h2-act" data-tagedit>${S.tagEdit ? `${ic('check')}Done` : `${ic('pencil')}Edit tags`}</button>` : ''}</h2>
+      ${!all.length ? '<div class="home-empty-row">No tags yet. Add them when you upload a page or save a link, or later with "Edit details".</div>'
+        : S.tagEdit ? `<div class="tag-help">Rename a tag and press Enter, or delete it. Changes apply to every resource with that tag. Renaming to an existing tag merges the two.</div>
+          ${all.map(([t, c]) => `<div class="tag-row" data-tagrow="${esc(t)}">${ic('tag')}<input class="tag-name" value="${esc(t)}" maxlength="80" aria-label="Name of the tag ${esc(t)}" spellcheck="false">
+            <span class="tag-n">${c} resource${c === 1 ? '' : 's'}</span>
+            <button type="button" class="btn primary" data-tagsave hidden>Save</button>
+            <button type="button" class="btn subtle icon danger" data-tagdel title="Delete tag" aria-label="Delete the tag ${esc(t)}">${ic('trash')}</button></div>`).join('')}`
+        : `<div class="tag-cloud">${all.map(([t, c]) => `<button type="button" class="tag big ${sel.some((s) => sameTag(s, t)) ? 'on' : ''}" data-tagtoggle="${esc(t)}" aria-pressed="${sel.some((s) => sameTag(s, t))}">${esc(t)}<span>${c}</span></button>`).join('')}</div>`}</div>`;
 }
+
+/* ---------- renaming / merging / deleting tags (one commit, every resource with the tag) ---------- */
+const cleanTag = (s) => String(s || '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim();   // commas separate tags in storage
+async function renameTag(oldT, raw) {
+  const name = cleanTag(raw);
+  if (!name) { toast('A tag needs a name', true); return; }
+  if (name === oldT || S.tagBusy) return;
+  const count = items().filter((n) => (n.tags || []).includes(oldT)).length;
+  const into = allTags().map(([t]) => t).find((t) => t !== oldT && sameTag(t, name));   // an existing tag with that name
+  const to = into || name;
+  if (into && !confirm(`The tag "${into}" already exists. Merge "${oldT}" into it?\n\n${count} resource${count === 1 ? '' : 's'} tagged "${oldT}" will be tagged "${into}" instead.`)) return;
+  S.tagBusy = true;
+  try {
+    await save({
+      message: into ? `Merge tag "${oldT}" into "${into}"` : `Rename tag "${oldT}" to "${to}"`,
+      mutate: (d) => d.nodes.forEach((x) => {
+        if (!(x.tags || []).includes(oldT)) return;
+        x.tags = [...new Set(x.tags.map((t) => (t === oldT ? to : t)))];
+      }),
+    });
+    S.tagSel = [...new Set(S.tagSel.map((t) => (t === oldT ? to : t)))];
+    history.replaceState(null, '', tagsHash(S.tagSel));
+    render(); toast(into ? `Merged "${oldT}" into "${into}"` : `Renamed to "${to}" on ${count} resource${count === 1 ? '' : 's'}`);
+  } catch (e) { fail(e); } finally { S.tagBusy = false; }
+}
+async function deleteTag(t) {
+  if (S.tagBusy) return;
+  const count = items().filter((n) => (n.tags || []).includes(t)).length;
+  if (!confirm(`Delete the tag "${t}"?\n\nIt is removed from ${count} resource${count === 1 ? '' : 's'}. The resources themselves stay.`)) return;
+  S.tagBusy = true;
+  try {
+    await save({ message: `Delete tag "${t}"`, mutate: (d) => d.nodes.forEach((x) => { if ((x.tags || []).includes(t)) x.tags = x.tags.filter((y) => y !== t); }) });
+    S.tagSel = S.tagSel.filter((x) => x !== t);
+    history.replaceState(null, '', tagsHash(S.tagSel));
+    render(); toast(`Tag "${t}" deleted`);
+  } catch (e) { fail(e); } finally { S.tagBusy = false; }
+}
+// Tag list in edit mode: show Save once a name changes; Enter saves, Escape undoes the typing.
+$('#content').addEventListener('input', (e) => {
+  const inp = e.target.closest('.tag-name'); if (!inp) return;
+  const row = inp.closest('[data-tagrow]'); row.querySelector('[data-tagsave]').hidden = cleanTag(inp.value) === row.dataset.tagrow;
+});
+$('#content').addEventListener('keydown', (e) => {
+  const inp = e.target.closest('.tag-name'); if (!inp) return;
+  const row = inp.closest('[data-tagrow]');
+  if (e.key === 'Enter') { e.preventDefault(); renameTag(row.dataset.tagrow, inp.value); }
+  if (e.key === 'Escape') { e.stopPropagation(); inp.value = row.dataset.tagrow; row.querySelector('[data-tagsave]').hidden = true; }
+});
 
 /* ================================================================== */
 /* HTML page view                                                      */
@@ -1206,6 +1261,10 @@ async function updateDetails(n, change, message) {
 $('#content').addEventListener('click', (e) => {
   if (e.target.closest('a.tag')) return;   // tag links open the Tags view themselves
   const tt = e.target.closest('[data-tagtoggle]'); if (tt) { S.tagPicker?.toggle(tt.dataset.tagtoggle); return; }
+  if (e.target.closest('[data-tagedit]')) { S.tagEdit = !S.tagEdit; refreshTagResults(); if (S.tagEdit) $('.tag-name')?.focus(); return; }
+  const tr = e.target.closest('[data-tagrow]');
+  if (tr && e.target.closest('[data-tagsave]')) { renameTag(tr.dataset.tagrow, tr.querySelector('.tag-name').value); return; }
+  if (tr && e.target.closest('[data-tagdel]')) { deleteTag(tr.dataset.tagrow); return; }
   const tm = e.target.closest('[data-tagmode]');
   if (tm) { S.tagAny = tm.dataset.tagmode === 'any'; $$('[data-tagmode]').forEach((x) => x.classList.toggle('on', x === tm)); refreshTagResults(); return; }
   const more = e.target.closest('[data-more]');
