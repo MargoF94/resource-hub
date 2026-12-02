@@ -57,7 +57,7 @@
   <a class="logo" href="#/" style="color:inherit;text-decoration:none"><div class="logo-mark">RH</div><span class="hide-mobile">Resource Hub</span></a>
   <div class="search">
     <svg class="i"><use href="#i-search"/></svg>
-    <input id="q" placeholder="Search titles, tags and page text…  ( / )" autocomplete="off" aria-label="Search">
+    <input id="q" placeholder="Search titles, page text, or #tags…  ( / )" autocomplete="off" aria-label="Search">
     <div class="search-results" id="sr"></div>
   </div>
   <span class="repo-pill hide-mobile" id="repoPill" title="Connected repository"><span class="dot"></span><span id="repoName"></span></span>
@@ -71,6 +71,7 @@
     <a class="nav-item" data-nav="home" href="#/"><svg class="i"><use href="#i-home"/></svg>Home</a>
     <a class="nav-item" data-nav="recent" href="#/recent"><svg class="i"><use href="#i-clock"/></svg>Recent</a>
     <a class="nav-item" data-nav="starred" href="#/starred"><svg class="i"><use href="#i-star"/></svg>Starred<span class="count" id="starCount"></span></a>
+    <a class="nav-item" data-nav="tags" href="#/tags"><svg class="i"><use href="#i-tag"/></svg>Tags</a>
     <div class="side-section" id="contentHeader"><span>Content</span>
       <span>
         <button class="btn subtle icon" title="New folder" id="newFolder"><svg class="i"><use href="#i-folder-plus"/></svg></button>
@@ -110,7 +111,7 @@
             <div class="field"><label for="lByline">Author / channel</label><input type="text" id="lByline" placeholder="optional"></div>
             <div class="field"><label for="lDesc">Description</label><textarea id="lDesc" placeholder="What is this resource about?"></textarea><div class="hint" id="lDescHint"></div></div>
             <div class="field"><label for="lParent">Location</label><select id="lParent"></select></div>
-            <div class="field"><label for="lTags">Tags</label><input type="text" id="lTags" placeholder="comma separated"></div>
+            <div class="field"><label for="lTags">Tags</label><input type="text" id="lTags"></div>
             <div class="field"><label for="lNotes">My notes <span style="font-weight:400;color:var(--text-muted)">(optional, Markdown)</span></label><textarea id="lNotes" style="height:90px" placeholder="Why are you saving this? What should future-you remember?"></textarea></div>
           </div>
         </div>
@@ -138,7 +139,7 @@
             <div id="upMeta">
               <div class="field"><label for="fTitle">Title</label><input type="text" id="fTitle"></div>
               <div class="field"><label for="fParent">Location</label><select id="fParent"></select></div>
-              <div class="field"><label for="fTags">Tags</label><input type="text" id="fTags" placeholder="comma separated, e.g. onboarding, data"></div>
+              <div class="field"><label for="fTags">Tags</label><input type="text" id="fTags"></div>
               <div class="field"><label for="fSource">Source URL</label><input type="text" id="fSource" placeholder="https://…"></div>
             </div>
             <div class="field"><label>Store as</label>
@@ -186,7 +187,7 @@
         <div class="field"><label for="eDesc">Description</label><textarea id="eDesc"></textarea></div>
       </div>
       <div class="field"><label for="eParent">Location</label><select id="eParent"></select></div>
-      <div class="field" id="eTagsWrap"><label for="eTags2">Tags</label><input type="text" id="eTags2" placeholder="comma separated"></div>
+      <div class="field" id="eTagsWrap"><label for="eTags2">Tags</label><input type="text" id="eTags2"></div>
       <div id="ePageOnly">
         <div class="field"><label for="eSource">Source URL</label><input type="text" id="eSource"></div>
         <label class="check"><input type="checkbox" id="eScripts"> Allow page scripts (isolated frame)</label>
@@ -255,6 +256,7 @@
   <symbol id="i-ol" viewBox="0 0 16 16"><path d="M6.5 4h7 M6.5 8h7 M6.5 12h7 M2.2 2.9l1-.6v3.4 M2 8.1a.9.9 0 1 1 1.5.7L2 10.4h1.8 M2 12.3h1.6l-.8 1 a.75.75 0 1 1-.8 1"/></symbol>
   <symbol id="i-unlink" viewBox="0 0 16 16"><path d="M9.6 4.3l.8-.8a2.6 2.6 0 0 1 3.7 3.7l-.8.8 M6.4 11.7l-.8.8a2.6 2.6 0 0 1-3.7-3.7l.8-.8 M2.5 2.5l11 11"/></symbol>
   <symbol id="i-clearfmt" viewBox="0 0 16 16"><path d="M2.5 3h7.5 M6.2 3v10 M10 9.5l3.5 3.5 M13.5 9.5 10 13"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 16 16"><path d="M2.5 2.5h5.2l5.8 5.8-5.2 5.2-5.8-5.8z"/><circle cx="5.4" cy="5.4" r="1"/></symbol>
   <symbol id="i-image" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="5.6" cy="6.4" r="1.1"/><path d="M2.5 11.5l3.3-3.2 2.4 2.2 2-1.8 3.3 3"/></symbol>
   <symbol id="i-target" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3 M8 11.5v3 M1.5 8h3 M11.5 8h3"/></symbol>
   <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2l-1 1 M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2l1-1"/></symbol>

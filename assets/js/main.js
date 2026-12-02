@@ -6,6 +6,7 @@ import { importEntries, entriesFromFileList, entriesFromDataTransfer, restyleRea
 import { KINDS, STATUS_KEYS, kindOf, statusText, colorsFor, detectLink, titleFromUrl, fetchOEmbed, fallbackThumb, embedUrl, urlAt, parseTime, fmtTime, linkText } from './links.js';
 import { renderMarkdown } from './markdown.js';
 import { toReaderAsync } from './reader.js';
+import { TagPicker } from './tagpicker.js';
 import { serializeDoc, foldData, unfoldData, normalizeLinkUrl, Picker } from './editor.js';
 
 const K = { config: 'rh.config', token: 'rh.token', starred: 'rh.starred', recent: 'rh.recent', expanded: 'rh.expanded', prefs: 'rh.prefs', opens: 'rh.opens', side: 'rh.sideWidth' };
@@ -19,6 +20,7 @@ const S = {
   searchIndex: null,
   view: 'home', current: null, version: null, mode: 'original', detailsTab: 'info', flash: null,
   linkTab: 'overview', player: null, editing: null,
+  tagSel: [], tagAny: false, tagPicker: null,   // Tags view: chosen tags, match any instead of all
   edit: null,                    // page editor session, see startEdit()
   starred: new Set(store.get(K.starred, [])),
   recent: store.get(K.recent, []),
@@ -53,7 +55,20 @@ function descendants(id) {
 const pages = () => nodes().filter((n) => n.type === 'page');
 const items = () => nodes().filter(isItem);
 const locationText = (n) => pathOf(n.parent).map((p) => p.title).join(' / ') || 'Top level';
-const parseTags = (s) => [...new Set(String(s || '').split(',').map((t) => t.trim()).filter(Boolean))];
+/** Every tag in use with how many resources have it, most used first. */
+function allTags() {
+  const m = new Map();
+  for (const n of items()) for (const t of n.tags || []) m.set(t, (m.get(t) || 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+const tagsHash = (tags) => '#/tags' + (tags.length ? '/' + tags.map(encodeURIComponent).join(',') : '');
+const sameTag = (a, b) => a.toLowerCase() === b.toLowerCase();
+/** Tags as links to the Tags view; `sel` are highlighted. */
+const tagChips = (tags, sel = [], max = Infinity) => {
+  const list = tags || [];
+  return list.slice(0, max).map((t) => `<a class="tag ${sel.some((s) => sameTag(s, t)) ? 'on' : ''}" href="${esc(tagsHash([t]))}" title="Everything tagged ${esc(t)}">${esc(t)}</a>`).join('')
+    + (list.length > max ? `<span class="tag">+${list.length - max}</span>` : '');
+};
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : '#');
 function nodeIcon(n) {
   if (n.type === 'folder') return 'folder';
@@ -263,7 +278,7 @@ function route() {
     hash = '';
   }
   const [a, b] = hash.split('/');
-  const id = b && decodeURIComponent(b);
+  let id; try { id = b && decodeURIComponent(b); } catch { id = b; }
   if (S.edit && !(a === 'p' && id === S.edit.id) && !leaveEdit()) {
     history.replaceState(null, '', '#/p/' + encodeURIComponent(S.edit.id));
     return;
@@ -277,6 +292,9 @@ function route() {
     pathOf(id).slice(0, -1).forEach((n) => S.expanded.add(n.id)); store.set(K.expanded, [...S.expanded]);
   } else if (a === 'recent' || a === 'starred') {
     S.view = a; S.current = null;
+  } else if (a === 'tags') {
+    S.view = 'tags'; S.current = null;
+    S.tagSel = (b || '').split(',').map((x) => { try { return decodeURIComponent(x); } catch { return x; } }).filter(Boolean);
   } else {
     S.view = 'home'; S.current = null;
   }
@@ -298,6 +316,7 @@ function render() {
   else if (n?.type === 'link') { c.innerHTML = renderLinkPage(n); fillLink(n); }
   else if (n) { c.innerHTML = renderPage(); loadFrame(); }
   else if (S.view === 'recent' || S.view === 'starred') c.innerHTML = renderList(S.view);
+  else if (S.view === 'tags') { c.innerHTML = renderTags(); mountTags(); }
   else c.innerHTML = renderHome();
   if ($('#details').classList.contains('open')) renderDetails();
   syncStickyBar();
@@ -509,6 +528,35 @@ function renderList(kind) {
     <div class="card">${list.map((n) => rowHtml(n)).join('') || '<div class="home-empty-row">Nothing here yet</div>'}</div>`;
 }
 
+/* ---------- Tags view (#/tags/<tag>,<tag>) ---------- */
+function renderTags() {
+  return `<div class="hero"><div><h1>Tags</h1><p>Pick one or more tags to see the resources that have them.</p></div></div>
+    <div class="tag-filter"><label class="sr-only" for="tagFilter">Filter by tags</label><input id="tagFilter">
+      <div class="seg" title="How to combine the tags"><button type="button" data-tagmode="all" class="${S.tagAny ? '' : 'on'}">Match all</button><button type="button" data-tagmode="any" class="${S.tagAny ? 'on' : ''}">Match any</button></div></div>
+    <div id="tagResults"></div>`;
+}
+function mountTags() {
+  S.tagPicker = new TagPicker($('#tagFilter'), {
+    source: allTags, allowNew: false, placeholder: 'Type to find tags…', emptyText: 'No tags yet. Add tags to pages and links.',
+    onChange: (tags) => { S.tagSel = tags; history.replaceState(null, '', tagsHash(tags)); refreshTagResults(); },
+  });
+  S.tagPicker.set(S.tagSel);
+  refreshTagResults();
+}
+function refreshTagResults() {
+  const sel = S.tagSel; const all = allTags();
+  const match = (n) => { const ts = n.tags || []; const hit = (t) => ts.some((x) => sameTag(x, t)); return S.tagAny ? sel.some(hit) : sel.every(hit); };
+  const list = sel.length ? items().filter(match).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))) : [];
+  const named = sel.map((t) => `<span class="tag on">${esc(t)}</span>`).join(S.tagAny ? ' or ' : ' + ');
+  $('#tagResults').innerHTML = (sel.length
+    ? `<div class="card" style="margin-bottom:20px"><h2>${ic('tag')}${list.length} resource${list.length === 1 ? '' : 's'} tagged ${named}</h2>
+        ${list.map((n) => rowHtml(n, tagChips(n.tags, sel, 4))).join('') || `<div class="home-empty-row">Nothing has ${S.tagAny ? 'any' : 'all'} of these tags.</div>`}</div>`
+    : '')
+    + `<div class="card"><h2>${ic('tag')}All tags <span style="font-weight:400;color:var(--text-muted)">· ${all.length}</span></h2>
+      <div class="tag-cloud">${all.map(([t, c]) => `<button type="button" class="tag big ${sel.some((s) => sameTag(s, t)) ? 'on' : ''}" data-tagtoggle="${esc(t)}" aria-pressed="${sel.some((s) => sameTag(s, t))}">${esc(t)}<span>${c}</span></button>`).join('')
+        || '<div class="home-empty-row">No tags yet. Add them when you upload a page or save a link, or later with "Edit details".</div>'}</div></div>`;
+}
+
 /* ================================================================== */
 /* HTML page view                                                      */
 /* ================================================================== */
@@ -554,7 +602,7 @@ function renderPage() {
       <span>Updated ${esc(fmtDate(n.updatedAt))}</span>
       ${n.size ? `<span>${esc(fmtSize(n.size))}</span>` : ''}
       ${n.importMode === 'clean' ? '<span class="tag">Clean article</span>' : ''}
-      <span>${(n.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</span></div>
+      <span>${tagChips(n.tags)}</span></div>
     ${frameHtml(n)}`;
 }
 
@@ -1102,7 +1150,7 @@ function linkBody(n, d, opts) {
   const tabs = n.file && !opts.preview ? `<div class="lp-tabs"><button class="${S.linkTab !== 'copy' ? 'on' : ''}" data-ltab="overview">Overview</button><button class="${S.linkTab === 'copy' ? 'on' : ''}" data-ltab="copy">Saved copy</button></div>` : '';
   const head = `<div class="lp-type"><span class="chip ${k.cls}">${ic(k.icon)}${esc(k.label)}</span>${favHtml(n)}<span>${esc(n.domain || '')}</span>${n.byline ? `<span>· ${esc(n.byline)}</span>` : ''}${n.internal ? '<span class="tag">Internal</span>' : ''}</div>
     <h1 class="page-title">${esc(n.title || 'Untitled')}</h1>
-    <div class="meta"><span>Added ${esc(fmtDate(n.createdAt))}</span>${n.updatedAt && fmtDate(n.updatedAt) !== fmtDate(n.createdAt) ? `<span>Updated ${esc(fmtDate(n.updatedAt))}</span>` : ''}<span>${(n.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</span></div>${tabs}`;
+    <div class="meta"><span>Added ${esc(fmtDate(n.createdAt))}</span>${n.updatedAt && fmtDate(n.updatedAt) !== fmtDate(n.createdAt) ? `<span>Updated ${esc(fmtDate(n.updatedAt))}</span>` : ''}<span>${tagChips(n.tags)}</span></div>${tabs}`;
   if (S.linkTab === 'copy' && n.file && !opts.preview) return head + `<div style="margin-top:16px">${frameHtml(n)}</div>`;
 
   return `${head}
@@ -1156,6 +1204,10 @@ async function updateDetails(n, change, message) {
 
 /* ---------- content clicks ---------- */
 $('#content').addEventListener('click', (e) => {
+  if (e.target.closest('a.tag')) return;   // tag links open the Tags view themselves
+  const tt = e.target.closest('[data-tagtoggle]'); if (tt) { S.tagPicker?.toggle(tt.dataset.tagtoggle); return; }
+  const tm = e.target.closest('[data-tagmode]');
+  if (tm) { S.tagAny = tm.dataset.tagmode === 'any'; $$('[data-tagmode]').forEach((x) => x.classList.toggle('on', x === tm)); refreshTagResults(); return; }
   const more = e.target.closest('[data-more]');
   if (more) { e.stopPropagation(); openMenu(more.dataset.more, more); return; }
   const row = e.target.closest('[data-open]'); if (row) { openPage(row.dataset.open); return; }
@@ -1294,7 +1346,7 @@ async function renderDetails() {
         <dt>Scripts</dt><dd>${n.allowScripts ? '<span class="badge warn">Allowed (isolated)</span>' : '<span class="badge">Blocked</span>'}</dd>
         <dt>Source</dt><dd>${n.sourceUrl ? `<a href="${esc(safeUrl(n.sourceUrl))}" target="_blank" rel="noopener noreferrer">${esc(n.sourceUrl)}</a>` : '–'}</dd>`;
     body.innerHTML = `<dl class="kv">${rows}
-      <dt>Tags</dt><dd>${(n.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('') || '–'}</dd>
+      <dt>Tags</dt><dd>${tagChips(n.tags) || '–'}</dd>
       <dt>Created</dt><dd>${esc(fmtDateTime(n.createdAt))}</dd>
       <dt>Updated</dt><dd>${esc(fmtDateTime(n.updatedAt))}</dd></dl>
       <div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap">
@@ -1444,7 +1496,7 @@ async function openEdit({ node, parent }) {
   $('#ePageOnly').hidden = !isPage;
   $('#eLinkOnly').hidden = !isLink;
   $('#eTagsWrap').hidden = !isItem(node);
-  $('#eTags2').value = (node?.tags || []).join(', ');
+  TP.e.set(node?.tags || []);
   $('#eSource').value = node?.sourceUrl || '';
   $('#eScripts').checked = !!node?.allowScripts;
   if (isLink) {
@@ -1471,14 +1523,14 @@ $('#editForm').addEventListener('submit', async (e) => {
       const d = structuredClone(await getDetails(node));
       const desc = $('#eDesc').value.trim();
       if (desc !== (d.description || '')) { d.description = desc; delete d.descriptionSource; }
-      const fields = { title, url: info.url, kind: $('#eKind').value, byline: $('#eByline').value.trim(), tags: parseTags($('#eTags2').value) };
+      const fields = { title, url: info.url, kind: $('#eKind').value, byline: $('#eByline').value.trim(), tags: TP.e.value };
       if (info.url !== node.url) Object.assign(fields, { domain: info.domain, provider: info.provider, embed: info.embed, internal: info.internal, colors: colorsFor(info.domain), thumb: info.embed ? (node.embed?.id === info.embed.id ? node.thumb : fallbackThumb(info.embed)) : '' });
       if (!KINDS[fields.kind].status && node.status) fields.status = '';
       await saveDetails({ ...node, ...fields }, d, `Edit "${title}"`, (x, m) => { moveTo(x, m); Object.assign(x, fields); });
       toast('Saved');
     } else if (node) {
       const fields = { title };
-      if (node.type === 'page') Object.assign(fields, { tags: parseTags($('#eTags2').value), sourceUrl: $('#eSource').value.trim(), allowScripts: $('#eScripts').checked });
+      if (node.type === 'page') Object.assign(fields, { tags: TP.e.value, sourceUrl: $('#eSource').value.trim(), allowScripts: $('#eScripts').checked });
       await save({ message: `Edit "${title}"`, mutate: (d) => { const x = d.nodes.find((y) => y.id === node.id); moveTo(x, d); Object.assign(x, fields); } });
       toast('Saved');
     } else {
@@ -1496,6 +1548,12 @@ $('#editForm').addEventListener('submit', async (e) => {
 /* ================================================================== */
 /* Add resource dialog                                                 */
 /* ================================================================== */
+/** Searchable multi-select tag fields: upload (f), Add link (l), Edit details (e). */
+const TP = {
+  f: new TagPicker($('#fTags'), { source: allTags }),
+  l: new TagPicker($('#lTags'), { source: allTags, onChange: () => updateLinkPreview() }),
+  e: new TagPicker($('#eTags2'), { source: allTags }),
+};
 const U = { res: null, replace: null, attachTo: null, pv: 'original', pvSeq: 0, clean: null, seq: 0, kind: 'html', link: null, linkSeq: 0, titleDirty: false, descDirty: false };
 
 function openUpload({ parent, replace, attachTo, entries, kind, url, clip } = {}) {
@@ -1517,7 +1575,8 @@ function openUpload({ parent, replace, attachTo, entries, kind, url, clip } = {}
   // Link side
   $('#lParent').innerHTML = locationOptions(defParent ?? null);
   $('#lUrl').value = ''; $('#lDetect').innerHTML = ''; $('#lFields').hidden = true; $('#lPreview').hidden = true; $('#lPh').hidden = false;
-  ['#lTitle', '#lDesc', '#lTags', '#lNotes', '#lByline'].forEach((s) => { $(s).value = ''; });
+  ['#lTitle', '#lDesc', '#lNotes', '#lByline'].forEach((s) => { $(s).value = ''; });
+  TP.l.set([]);
   $('#upFoot span').innerHTML = S.backend.kind === 'demo' ? 'Demo mode: saved in this tab only'
     : `Saved as one commit to <code>${esc(S.backend.branch)}</code> in <code>${esc(S.backend.label)}</code>`;
   setKind(fixed ? 'html' : (kind || 'html'));
@@ -1614,7 +1673,7 @@ function fillUploadForm(res) {
   $('#missingBox').innerHTML = res.missing.length
     ? `<div style="font-size:12px;color:var(--warn);margin:-6px 0 4px">${res.missing.length} referenced file(s) were not found and will not show:</div><ul class="missing">${res.missing.slice(0, 30).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : '';
   $('#fTitle').value = U.replace ? U.replace.title : res.title;
-  $('#fTags').value = (U.replace?.tags || []).join(', ');
+  TP.f.set(U.replace?.tags || []);
   $('#fSource').value = res.sourceUrl || U.replace?.sourceUrl || '';
   updateCommitMsg();
   const dup = !U.replace && !U.attachTo && res.sourceUrl && pages().find((p) => p.sourceUrl && p.sourceUrl === res.sourceUrl);
@@ -1627,7 +1686,7 @@ function fillUploadForm(res) {
         U.replace = dup;
         $('#upTitle').textContent = `Replace "${dup.title}" with a new version`;
         $('#doUpload').textContent = 'Save';
-        $('#fTitle').value = dup.title; $('#fTags').value = (dup.tags || []).join(', ');
+        $('#fTitle').value = dup.title; TP.f.set(dup.tags || []);
         $('#fParent').innerHTML = locationOptions(dup.parent, dup.id);
         updateCommitMsg();
       }
@@ -1703,7 +1762,7 @@ let linkTimer;
 $('#lUrl').addEventListener('input', () => { clearTimeout(linkTimer); linkTimer = setTimeout(onLinkInput, 250); });
 $('#lTitle').addEventListener('input', () => { U.titleDirty = true; updateLinkPreview(); });
 $('#lDesc').addEventListener('input', () => { U.descDirty = true; updateLinkPreview(); });
-['#lKind', '#lStatus', '#lTags', '#lNotes', '#lByline', '#lParent'].forEach((s) => $(s).addEventListener('input', updateLinkPreview));
+['#lKind', '#lStatus', '#lNotes', '#lByline', '#lParent'].forEach((s) => $(s).addEventListener('input', updateLinkPreview));
 $('#lKind').addEventListener('change', () => { if (!KINDS[$('#lKind').value].status) $('#lStatus').value = ''; else if (!$('#lStatus').value) $('#lStatus').value = 'todo'; updateLinkPreview(); });
 $('#lPreview').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
 
@@ -1759,7 +1818,7 @@ function linkDraft() {
   const node = {
     type: 'link', title: $('#lTitle').value.trim() || titleFromUrl(l.url), url: l.url, domain: l.domain, provider: l.provider, kind: $('#lKind').value,
     embed: l.embed, thumb: l.thumb || '', byline: $('#lByline').value.trim(), internal: l.internal, colors: l.colors,
-    status: $('#lStatus').value, tags: parseTags($('#lTags').value), createdAt: now, updatedAt: now,
+    status: $('#lStatus').value, tags: TP.l.value, createdAt: now, updatedAt: now,
   };
   const desc = $('#lDesc').value.trim();
   const details = { ...EMPTY_DETAILS(), description: desc, notes: $('#lNotes').value.trim() };
@@ -1849,7 +1908,7 @@ $('#doUpload').onclick = async () => {
     } else {
       const title = $('#fTitle').value.trim() || res.title || 'Untitled';
       const parent = $('#fParent').value || null;
-      const tags = parseTags($('#fTags').value);
+      const tags = TP.f.value;
       const sourceUrl = $('#fSource').value.trim();
       const message = $('#fCommit').value.trim() || `Upload "${title}"`;
       if (U.replace) {
@@ -1905,10 +1964,15 @@ function highlight(text, term) {
 async function doSearch() {
   const term = q.value.trim();
   if (!term || !S.backend) { sr.classList.remove('open'); return; }
-  const t = term.toLowerCase();
+  const tagOnly = term.startsWith('#');   // "#data" searches tags only
+  const t = (tagOnly ? term.slice(1) : term).trim().toLowerCase();
+  const tagHits = allTags().filter(([g]) => g.toLowerCase().includes(t)).slice(0, tagOnly ? 12 : 4);
+  const tagHtml = tagHits.length
+    ? `<div class="sr-head">Tags</div>` + tagHits.map(([g, c]) => `<div class="sr-item" data-tag="${esc(g)}"><span class="thumb" style="width:28px;height:28px">${ic('tag')}</span><div><b>${t ? highlight(g, t) : esc(g)}</b><small>${c} resource${c === 1 ? '' : 's'} · show all</small></div></div>`).join('')
+    : '';
   const run = (idx) => {
     const res = [];
-    for (const n of items()) {
+    for (const n of tagOnly ? [] : items()) {
       const inTitle = n.title.toLowerCase().includes(t);
       const inTags = (n.tags || []).some((g) => g.toLowerCase().includes(t));
       const inUrl = n.type === 'link' && n.url.toLowerCase().includes(t);
@@ -1918,14 +1982,16 @@ async function doSearch() {
       res.push({ n, score: inTitle ? 3 : inTags ? 2 : 1, snip: i >= 0 ? (i > 50 ? '…' : '') + text.slice(Math.max(0, i - 50), i + 90) + '…' : (inUrl ? n.url : locationText(n)) });
     }
     res.sort((a, b) => b.score - a.score || a.n.title.localeCompare(b.n.title));
-    sr.innerHTML = res.length
-      ? `<div style="padding:4px 10px 6px;font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase">${res.length} result${res.length > 1 ? 's' : ''}${idx ? '' : ' · loading text…'}</div>`
-        + res.slice(0, 12).map((r, k) => `<div class="sr-item ${k === 0 ? 'active' : ''}" data-open="${esc(r.n.id)}"><span class="thumb" style="width:28px;height:28px">${ic(nodeIcon(r.n))}</span><div><b>${highlight(r.n.title, term)}</b><small>${highlight(r.snip, term)}</small></div></div>`).join('')
-      : `<div class="sr-empty">${idx ? `Nothing matches "${esc(term)}"` : 'Searching…'}</div>`;
+    const resHtml = res.length
+      ? `<div class="sr-head">${res.length} result${res.length > 1 ? 's' : ''}${idx ? '' : ' · loading text…'}</div>`
+        + res.slice(0, 12).map((r) => `<div class="sr-item" data-open="${esc(r.n.id)}"><span class="thumb" style="width:28px;height:28px">${ic(nodeIcon(r.n))}</span><div><b>${highlight(r.n.title, term)}</b><small>${highlight(r.snip, term)}</small></div></div>`).join('')
+      : '';
+    sr.innerHTML = tagHtml + resHtml || `<div class="sr-empty">${tagOnly ? `No tag matches "${esc(t)}"` : idx ? `Nothing matches "${esc(term)}"` : 'Searching…'}</div>`;
+    sr.querySelector('.sr-item')?.classList.add('active');
     sr.classList.add('open');
   };
   run(S.searchIndex);
-  if (!S.searchIndex) {
+  if (!S.searchIndex && !tagOnly) {
     try { await ensureIndex(); if (q.value.trim() === term) run(S.searchIndex); } catch (e) { fail(e); }
   }
 }
@@ -1938,10 +2004,13 @@ q.addEventListener('keydown', (e) => {
     const nx = list[(cur + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length];
     list.forEach((x) => x.classList.toggle('active', x === nx));
   }
-  if (e.key === 'Enter' && list[cur]) { openPage(list[cur].dataset.open); sr.classList.remove('open'); q.blur(); }
+  if (e.key === 'Enter' && list[cur]) { const it = list[cur]; if (it.dataset.tag) go(tagsHash([it.dataset.tag])); else openPage(it.dataset.open); sr.classList.remove('open'); q.blur(); }
   if (e.key === 'Escape') { sr.classList.remove('open'); q.blur(); }
 });
-sr.addEventListener('click', (e) => { const o = e.target.closest('[data-open]'); if (o) { openPage(o.dataset.open); sr.classList.remove('open'); } });
+sr.addEventListener('click', (e) => {
+  const tg = e.target.closest('[data-tag]'); if (tg) { go(tagsHash([tg.dataset.tag])); sr.classList.remove('open'); return; }
+  const o = e.target.closest('[data-open]'); if (o) { openPage(o.dataset.open); sr.classList.remove('open'); }
+});
 
 /* ================================================================== */
 /* Settings, modals, keyboard, sidebar toggle                          */

@@ -30,6 +30,7 @@ Resource Hub: a static, single-user, Confluence-style library for saved web page
 | `assets/js/demo.js` | `DemoBackend`: same interface as `GitHubBackend`, in memory |
 | `assets/js/importer.js` | File / zip / folder import, inlines local assets as data URIs, charset decoding, Reader extraction + `READER_CSS`, `restyleReader()`, `tidyArticle()` (fixes wiki list markup that splits the bullet from its text), text extraction |
 | `assets/js/reader.js` | `toReaderAsync()`: Reader view and "Clean article only" uploads. Lays the page out in an invisible sandboxed frame (no scripts) and rebuilds the article from what is shown, so headings/bold/code/panels drawn with CSS survive (falls back to `toReader()`) |
+| `assets/js/tagpicker.js` | `TagPicker`: searchable multi-select used for every tag field (`TP.f/l/e` in main.js) and the Tags view filter |
 | `assets/js/editor.js` | Page editor helpers: `serializeDoc`, `foldData`/`unfoldData` for the HTML tab, `normalizeLinkUrl`, `Picker` (Remove blocks). UI and saving are in `main.js` (`startEdit`, `renderEditor`, `saveEdit`) |
 | `assets/js/links.js` | URL detection (YouTube / Vimeo / Loom), oEmbed, embeds, timestamps, link kinds and status |
 | `assets/js/markdown.js` | Small, escaping Markdown renderer for notes |
@@ -78,7 +79,10 @@ The route only pre-fills; saving always needs the user's click (any site can ope
 Decided (Dec 1, 2026): the bookmarklet only adds links. The user doesn't want HTML capture from it (SingleFile needs
 extension privileges and strict CSP such as Confluence's blocks it) or a SingleFile-to-GitHub "inbox"; pages are
 still saved with the SingleFile extension and uploaded through Add resource.
-Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable).
+Tags (Dec 2, 2026): `#/tags/<tag>,<tag>` is the Tags view (`renderTags`/`refreshTagResults`; match all or any).
+Tag chips everywhere are links made by `tagChips()`. Tags are stored per node as `tags: []` and can't contain commas.
+Search lists matching tags first; a query starting with `#` searches tags only.
+Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable); renaming or merging tags.
 
 Designed in `design/architecture.md` but **not implemented** (candidates for next work):
 - MiniSearch for ranked full-text search (currently plain substring matching in `doSearch()` in `main.js`).
