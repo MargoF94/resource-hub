@@ -296,10 +296,14 @@ export function findArticle(doc) {
   return doc.body;
 }
 
-// Stylesheet of Reader view and of "Clean article" pages. Follows the system light/dark setting like the hub.
+// Stylesheet of Reader view and of "Clean article" pages. Follows the system light/dark setting like the hub;
+// data-theme="light|dark" on <html> (set by the hub's Light/Dark/System switch) overrides it.
 // Clean articles keep a copy of it in the stored file; restyleReader() swaps in the current one when shown.
+const READER_DARK = `--bg:#1d2125;--text:#dee4ea;--heading:#f1f2f4;--muted:#9fadbc;--border:#38414a;--sunken:#22272b;--code:#2c333a;--link:#579dff;--link-line:rgba(87,157,255,.4);--link-bg:#1c2b41;--mark:#5c4b00;--info:#579dff;--info-bg:#1c2b41;--note:#9f8fef;--note-bg:#2b273f;--ok:#4bce97;--ok-bg:#164b35;--warn:#f5cd47;--warn-bg:#533f04;--err:#f87168;--err-bg:#5d1f1a`;
 export const READER_CSS = `:root{color-scheme:light dark;--bg:#fff;--text:#2c3e5d;--heading:#172b4d;--muted:#626f86;--border:#dcdfe4;--sunken:#f7f8f9;--code:#f1f2f4;--link:#0c66e4;--link-line:rgba(12,102,228,.35);--link-bg:#e9f2ff;--mark:#fff59d;--info:#0c66e4;--info-bg:#e9f2ff;--note:#6e5dc6;--note-bg:#f3f0ff;--ok:#22a06b;--ok-bg:#dcfff1;--warn:#cf9f02;--warn-bg:#fff7d6;--err:#c9372c;--err-bg:#ffeceb}
-@media (prefers-color-scheme:dark){:root{--bg:#1d2125;--text:#dee4ea;--heading:#f1f2f4;--muted:#9fadbc;--border:#38414a;--sunken:#22272b;--code:#2c333a;--link:#579dff;--link-line:rgba(87,157,255,.4);--link-bg:#1c2b41;--mark:#5c4b00;--info:#579dff;--info-bg:#1c2b41;--note:#9f8fef;--note-bg:#2b273f;--ok:#4bce97;--ok-bg:#164b35;--warn:#f5cd47;--warn-bg:#533f04;--err:#f87168;--err-bg:#5d1f1a}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){${READER_DARK}}}
+:root[data-theme=dark]{${READER_DARK}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,"Helvetica Neue","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,"Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;line-break:strict;overflow-wrap:break-word}
 article{max-width:48em;margin:0 auto;padding:40px 36px 80px}

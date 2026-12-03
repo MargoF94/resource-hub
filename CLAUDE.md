@@ -58,6 +58,11 @@ A change is `{ path, content }` (text), `{ path, base64 }` (binary, e.g. thumbna
 - Editor helper nodes injected into the edited page carry `data-rh-editor` and are stripped by `serializeDoc()`.
 - Reader conversion: use `toReaderAsync()` (reader.js), not `toReader()`, for anything the user sees. Clean articles store
   the converted HTML only, so a conversion fix reaches an old clean article only when it is re-uploaded (Replace).
+- Theme: `data-theme="light|dark"` on `<html>` overrides the system setting; no attribute = System. The choice is `rh.theme`
+  in localStorage, applied by an inline script in `index.html` before first paint, then by `applyTheme()` in main.js.
+  Dark colours must be defined for both `@media (prefers-color-scheme: dark) :root:not([data-theme=light])` and
+  `:root[data-theme=dark]`. Reader documents get the attribute through `themedReader()` (`READER_DARK` in importer.js);
+  never inject it into the editor frame or a saved file.
 - Commit messages: imperative summary line, short body explaining why.
 
 ## Deploying

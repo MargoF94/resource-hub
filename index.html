@@ -7,6 +7,8 @@
 <title>Resource Hub</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c66e4'/%3E%3Ctext x='16' y='21' font-family='Arial' font-weight='bold' font-size='13' fill='white' text-anchor='middle'%3ERH%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/app.css">
+<!-- Apply a remembered Light/Dark choice before the page draws (no flash). Unset = follow the system. -->
+<script>try{var t=JSON.parse(localStorage.getItem('rh.theme'));if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 </head>
 <body>
 <div class="busy" id="busy"></div>
@@ -62,6 +64,11 @@
   </div>
   <span class="repo-pill hide-mobile" id="repoPill" title="Connected repository"><span class="dot"></span><span id="repoName"></span></span>
   <button class="btn primary" id="uploadBtn"><svg class="i"><use href="#i-plus"/></svg><span class="hide-mobile">Add resource</span></button>
+  <div class="theme-switch hide-mobile" id="themeSwitch" role="group" aria-label="Color theme">
+    <button type="button" data-theme-set="light" aria-pressed="false" aria-label="Light theme" title="Light"><svg class="i"><use href="#i-sun"/></svg></button>
+    <button type="button" data-theme-set="dark" aria-pressed="false" aria-label="Dark theme" title="Dark"><svg class="i"><use href="#i-moon"/></svg></button>
+    <button type="button" data-theme-set="system" aria-pressed="false" aria-label="Match system theme" title="System"><svg class="i"><use href="#i-monitor"/></svg></button>
+  </div>
   <button class="btn subtle icon" id="settingsBtn" title="Settings" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
   <button class="avatar" id="avatar" type="button" title="Settings" aria-label="Settings"></button>
 </header>
@@ -206,6 +213,7 @@
       <dl class="kv" style="padding:0 0 8px" id="sConn"></dl>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="sSwitch" type="button">Change repository or token</button></div>
       <h4 style="margin:22px 0 10px">Display</h4>
+      <div class="field"><label for="sTheme">Theme</label><select id="sTheme"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
       <div class="field"><label for="sView">Default view for pages</label><select id="sView"><option value="original">Original</option><option value="reader">Reader</option></select></div>
       <h4 style="margin:22px 0 6px">Save links from any website</h4>
       <p class="bm-help">Drag this button to your browser's bookmarks bar. On any page, click it to add that page to your hub as a link. The title, description, preview image and any text you selected are filled in; you check them and click <b>Add link</b>.</p>
@@ -256,6 +264,9 @@
   <symbol id="i-ol" viewBox="0 0 16 16"><path d="M6.5 4h7 M6.5 8h7 M6.5 12h7 M2.2 2.9l1-.6v3.4 M2 8.1a.9.9 0 1 1 1.5.7L2 10.4h1.8 M2 12.3h1.6l-.8 1 a.75.75 0 1 1-.8 1"/></symbol>
   <symbol id="i-unlink" viewBox="0 0 16 16"><path d="M9.6 4.3l.8-.8a2.6 2.6 0 0 1 3.7 3.7l-.8.8 M6.4 11.7l-.8.8a2.6 2.6 0 0 1-3.7-3.7l.8-.8 M2.5 2.5l11 11"/></symbol>
   <symbol id="i-clearfmt" viewBox="0 0 16 16"><path d="M2.5 3h7.5 M6.2 3v10 M10 9.5l3.5 3.5 M13.5 9.5 10 13"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 1 1 6.4 2.5a4.6 4.6 0 0 0 7.1 7.1z"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 16 16"><path d="M2 3h12v8H2z M6 14h4 M8 11v3"/></symbol>
   <symbol id="i-tag" viewBox="0 0 16 16"><path d="M2.5 2.5h5.2l5.8 5.8-5.2 5.2-5.8-5.8z"/><circle cx="5.4" cy="5.4" r="1"/></symbol>
   <symbol id="i-image" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="5.6" cy="6.4" r="1.1"/><path d="M2.5 11.5l3.3-3.2 2.4 2.2 2-1.8 3.3 3"/></symbol>
   <symbol id="i-target" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3 M8 11.5v3 M1.5 8h3 M11.5 8h3"/></symbol>

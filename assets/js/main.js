@@ -9,7 +9,7 @@ import { toReaderAsync } from './reader.js';
 import { TagPicker } from './tagpicker.js';
 import { serializeDoc, foldData, unfoldData, normalizeLinkUrl, Picker } from './editor.js';
 
-const K = { config: 'rh.config', token: 'rh.token', starred: 'rh.starred', recent: 'rh.recent', expanded: 'rh.expanded', prefs: 'rh.prefs', opens: 'rh.opens', side: 'rh.sideWidth' };
+const K = { config: 'rh.config', token: 'rh.token', starred: 'rh.starred', recent: 'rh.recent', expanded: 'rh.expanded', prefs: 'rh.prefs', opens: 'rh.opens', side: 'rh.sideWidth', theme: 'rh.theme' };
 const MAX_TEXT = 20000;          // characters of plain text kept per page in search-index.json
 const WARN_SIZE = 25 * 1048576;  // warn above 25 MB
 const MAX_SIZE = 95 * 1048576;   // GitHub blobs are limited to 100 MB
@@ -685,11 +685,11 @@ async function loadFrame() {
     return;
   }
   let doc;
-  if (n.importMode === 'clean') doc = withBase(restyleReader(html));   // already an article
+  if (n.importMode === 'clean') doc = withBase(themedReader(restyleReader(html)));   // already an article
   else if (S.mode === 'reader') {
     const key = `reader:${n.file}@${(n.type === 'page' && S.version?.sha) || n.copiedAt || n.updatedAt}`;
     if (!S.cache.has(key)) S.cache.set(key, toReaderAsync(html));
-    try { setBusy(1); doc = await S.cache.get(key); } finally { setBusy(-1); }
+    try { setBusy(1); doc = themedReader(await S.cache.get(key)); } finally { setBusy(-1); }
     if (seq !== frameSeq || !document.contains(f)) return;
   } else doc = withBase(html);
   f.onload = () => { fitFrame(f); wireAnchors(f); setTimeout(() => fitFrame(f), 700); };
@@ -1773,7 +1773,7 @@ async function showPreview() {
   U.clean ||= { res: null, html: null };
   if (U.clean.res !== res) U.clean = { res, html: toReaderAsync(res.html) };   // reused when uploading
   const html = await U.clean.html;
-  if (seq === U.pvSeq && U.res === res && U.pv === 'reader') f.srcdoc = html;
+  if (seq === U.pvSeq && U.res === res && U.pv === 'reader') f.srcdoc = themedReader(html);
 }
 
 // File pickers and the drop zone.
@@ -2112,6 +2112,34 @@ $('#toggleSide').onclick = () => {
   setTimeout(() => { const f = $('#pageFrame'); if (f) fitFrame(f); }, 50);
 };
 function closeMobileSide() { $('#sidebar').classList.remove('mobile-open'); }
+
+/* ---------- color theme: Light / Dark / System (remembered in this browser) ---------- */
+// "system" leaves <html> without data-theme, so the CSS follows prefers-color-scheme.
+// index.html applies a remembered choice before the first paint.
+const THEME_MODES = ['light', 'dark', 'system'];
+let themeMode = THEME_MODES.includes(store.get(K.theme)) ? store.get(K.theme) : 'system';
+function setDocTheme(el) { if (themeMode === 'system') el.removeAttribute('data-theme'); else el.setAttribute('data-theme', themeMode); }
+/** Reader / clean-article documents follow the same choice; others keep their own look. */
+const themedReader = (html) => (themeMode === 'system' ? html : String(html).replace(/<html(?=[\s>])/i, `<html data-theme="${themeMode}"`));
+function applyTheme() {
+  setDocTheme(document.documentElement);
+  $$('#themeSwitch [data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === themeMode)));
+  $('#sTheme').value = themeMode;
+  // Reader pages already on screen switch in place (not the page editor: its document is saved as is).
+  $$('iframe').forEach((f) => {
+    if (f.closest('.frame-wrap.editing')) return;
+    try { const d = f.contentDocument; if (d?.querySelector('style[data-rh-reader]')) setDocTheme(d.documentElement); } catch { /* isolated frame */ }
+  });
+}
+function setTheme(mode) {
+  if (!THEME_MODES.includes(mode)) return;
+  themeMode = mode;
+  if (mode === 'system') store.remove(K.theme); else store.set(K.theme, mode);
+  applyTheme();
+}
+$('#themeSwitch').addEventListener('click', (e) => { const b = e.target.closest('[data-theme-set]'); if (b) setTheme(b.dataset.themeSet); });
+$('#sTheme').onchange = (e) => setTheme(e.target.value);
+applyTheme();
 
 /* ---------- sidebar width: drag the handle (remembered in this browser) ---------- */
 const SIDE = { def: 288, min: 200, max: 600 };

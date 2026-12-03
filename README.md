@@ -10,6 +10,7 @@ and read with a personal access token. There's no server.
 - Folder tree: drag an item onto the top or bottom edge of another to reorder, onto the middle to move it inside. Star, recent, and full-text search.
 - **Tags**: pick them from a searchable drop-down (choose several, or type a new one). Click any tag, or open **Tags** in the sidebar, to see everything with that tag; combine tags with *Match all* / *Match any*. **Edit tags** on that page renames, merges or deletes a tag on every resource that has it. In the search box, matching tags are listed first, and `#name` searches tags only.
 - The sidebar can be resized (drag its edge; double-click to reset), and the page header stays visible while you scroll.
+- **Light / Dark / System** switch in the top bar (also in Settings → Display). It's remembered in this browser, and Reader view and Clean articles follow it too.
 - Every change is a git commit, so each page has **version history** with view and restore.
 - Uploaded pages are rendered in a sandboxed frame. Their scripts are blocked unless you allow them, and even then they can't reach your token.
 - **Links** (URL only) for videos, web apps and live documents:

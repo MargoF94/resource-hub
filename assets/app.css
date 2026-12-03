@@ -18,6 +18,18 @@
     --shadow:0 8px 24px rgba(0,0,0,.5), 0 0 1px rgba(255,255,255,.2);
   }
 }
+/* Light / Dark / System switch: data-theme on <html> overrides the system setting (unset = system). */
+:root[data-theme="dark"]{
+  --bg:#1d2125; --bg-sunken:#161a1d; --bg-hover:#2c333a; --bg-selected:#1c2b41;
+  --text:#dee4ea; --text-subtle:#b6c2cf; --text-muted:#8c9bab;
+  --border:#38414a; --border-strong:#454f59;
+  --brand:#579dff; --brand-hover:#85b8ff; --brand-text:#1d2125;
+  --success:#4bce97; --success-bg:#164b35; --warn:#f5cd47; --warn-bg:#533f04; --danger:#f87168;
+  --shadow:0 8px 24px rgba(0,0,0,.5), 0 0 1px rgba(255,255,255,.2);
+}
+:root{color-scheme:light dark}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
@@ -315,6 +327,7 @@ a.btn{text-decoration:none;color:inherit}
 .chip.tool{background:#dcfff1;color:#216e4e}
 .chip.article{background:#f3f0ff;color:#5e4db2}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip.video{background:#5d1f1a;color:#fd9891}:root:not([data-theme="light"]) .chip.tool{background:#164b35;color:#7ee2b8}:root:not([data-theme="light"]) .chip.article{background:#352c63;color:#b8acf6}}
+:root[data-theme="dark"] .chip.video{background:#5d1f1a;color:#fd9891}:root[data-theme="dark"] .chip.tool{background:#164b35;color:#7ee2b8}:root[data-theme="dark"] .chip.article{background:#352c63;color:#b8acf6}
 .fav{width:18px;height:18px;border-radius:4px;display:inline-grid;place-items:center;font-size:10px;font-weight:700;color:#fff;flex:none}
 .lp-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start;margin-top:18px}
 .compact .lp-grid{grid-template-columns:1fr}
@@ -486,3 +499,9 @@ a.tag:hover{background:var(--bg-selected);color:var(--brand)}
 .tag-row .tag-name:hover{border-color:var(--border-strong)}
 .tag-row .tag-name:focus{outline:2px solid var(--brand);border-color:transparent;background:var(--bg)}
 .tag-row .tag-n{color:var(--text-muted);font-size:12px;white-space:nowrap;margin-right:auto}
+
+/* ---- Light / Dark / System switch (top bar) ---- */
+.theme-switch{display:flex;gap:2px;padding:3px;border-radius:8px;background:var(--bg-hover)}
+.theme-switch button{width:30px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--text-muted);display:grid;place-items:center;cursor:pointer}
+.theme-switch button:hover{color:var(--text)}
+.theme-switch button[aria-pressed="true"]{background:var(--bg);color:var(--text);box-shadow:0 1px 2px rgba(9,30,66,.25)}
