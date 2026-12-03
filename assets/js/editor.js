@@ -59,15 +59,16 @@ const tagLabel = (el) => {
 
 /**
  * Hover highlights the element under the pointer, ↑/↓ widen or narrow the selection,
- * click removes it. Removals have their own undo/redo stack: the browser's undo only
- * covers typing and formatting, and its "delete" command merges neighbouring blocks.
+ * click removes it. It also keeps the editor's own undo/redo stack: the browser's undo only
+ * covers typing and formatting (its "delete" command merges neighbouring blocks), so removals
+ * and the blocks main.js inserts are recorded here as { undo(), redo() } operations.
  */
 export class Picker {
   constructor(frame, box, { onChange, onExit }) {
     Object.assign(this, { frame, box, onChange, onExit });
     this.on = false; this.el = null; this.hover = null; this.trail = [];
-    this.removed = []; this.redone = [];
-    this.lastWasRemove = false;   // decides whether Ctrl+Z restores a block or undoes typing
+    this.done = []; this.redone = [];
+    this.lastWasOwn = false;   // decides whether Ctrl+Z undoes one of these operations or typing
     this.h = {
       move: (e) => this.move(e),
       down: (e) => { if (this.on) { e.preventDefault(); e.stopPropagation(); } },
@@ -141,32 +142,45 @@ export class Picker {
 
   remove() {
     const el = this.el; if (!el?.isConnected) return;
-    this.removed.push({ el, parent: el.parentNode, next: el.nextSibling });
-    this.redone = [];
-    el.remove();
-    this.lastWasRemove = true;
     this.clear();
+    this.removeEl(el);
+  }
+  /** Removes an element as an undoable step. */
+  removeEl(el) {
+    if (!el?.isConnected) return;
+    const at = { parent: el.parentNode, next: el.nextSibling };
+    const op = {
+      undo: () => at.parent.insertBefore(el, at.next?.parentNode === at.parent ? at.next : null),
+      redo: () => { Object.assign(at, { parent: el.parentNode, next: el.nextSibling }); el.remove(); },
+    };
+    el.remove();
+    this.record(op);
+  }
+  /** Adds an operation that has just been applied. */
+  record(op) {
+    if (!op) return;
+    this.done.push(op); this.redone = [];
+    this.lastWasOwn = true;
     this.onChange();
   }
-  canUndo() { return this.lastWasRemove && this.removed.length > 0; }
+  canUndo() { return this.lastWasOwn && this.done.length > 0; }
   canRedo() { return this.redone.length > 0; }
   undo() {
-    const r = this.removed.pop(); if (!r) return false;
-    r.parent.insertBefore(r.el, r.next?.parentNode === r.parent ? r.next : null);
-    this.redone.push(r);
-    if (!this.removed.length) this.lastWasRemove = false;
+    const op = this.done.pop(); if (!op) return false;
+    op.undo();
+    this.redone.push(op);
+    if (!this.done.length) this.lastWasOwn = false;
     this.onChange();
     return true;
   }
   redo() {
-    const r = this.redone.pop(); if (!r || !r.el.isConnected) return false;
-    Object.assign(r, { parent: r.el.parentNode, next: r.el.nextSibling });
-    r.el.remove();
-    this.removed.push(r);
-    this.lastWasRemove = true;
+    const op = this.redone.pop(); if (!op) return false;
+    op.redo();
+    this.done.push(op);
+    this.lastWasOwn = true;
     this.onChange();
     return true;
   }
   /** Typing or formatting happened: Ctrl+Z belongs to the browser again. */
-  nativeEdit() { this.lastWasRemove = false; this.redone = []; }
+  nativeEdit() { this.lastWasOwn = false; this.redone = []; }
 }

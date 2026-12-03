@@ -9,8 +9,9 @@ import { toReaderAsync } from './reader.js';
 import { TagPicker } from './tagpicker.js';
 import { textIndex, describe, toRange, wrap, unwrap, decorate, applyAll } from './highlights.js';
 import { serializeDoc, foldData, unfoldData, normalizeLinkUrl, Picker } from './editor.js';
+import { newDocHtml, TEMPLATES, restyleDoc, docThemeCss, EDITOR_CSS, isDoc, prepareEditing, prepareSave, insertBlock, insertInline, toggleCode, changeTable, caretInto, setLayout, unwrapCols, attrOp, snapshotOp, moveOp, activeBlock, selRange, isBlank, refreshTocs, BLOCK, INLINE, PANEL_TYPES, STATUS_COLORS, LAYOUTS, ICON_PATHS, EMOJI } from './compose.js';
 
-const K = { config: 'rh.config', token: 'rh.token', starred: 'rh.starred', recent: 'rh.recent', expanded: 'rh.expanded', prefs: 'rh.prefs', opens: 'rh.opens', side: 'rh.sideWidth', theme: 'rh.theme' };
+const K = { config: 'rh.config', token: 'rh.token', starred: 'rh.starred', recent: 'rh.recent', expanded: 'rh.expanded', prefs: 'rh.prefs', opens: 'rh.opens', side: 'rh.sideWidth', theme: 'rh.theme', template: 'rh.template', emoji: 'rh.emoji' };
 const MAX_TEXT = 20000;          // characters of plain text kept per page in search-index.json
 const WARN_SIZE = 25 * 1048576;  // warn above 25 MB
 const MAX_SIZE = 95 * 1048576;   // GitHub blobs are limited to 100 MB
@@ -440,6 +441,7 @@ function openMenu(id, anchor) {
   }
   m.innerHTML = head
     + `<button data-a="upload">${ic('plus')}Add resource inside…</button>
+       <button data-a="newpage">${ic('file-plus')}New page inside…</button>
        <button data-a="folder">${ic('folder-plus')}New folder inside…</button><hr>
        <button data-a="edit">${ic('pencil')}${isItem(n) ? 'Edit details / move…' : 'Rename / move…'}</button>
        <button data-a="up">${ic('up')}Move up</button>
@@ -463,6 +465,7 @@ function openMenu(id, anchor) {
       thumb: () => { S.thumbMenuFor = id; if (S.current === id && $('.hero-btn')) { S.thumbMenuFor = null; openThumbMenu(n, $('.hero-btn')); } else openPage(id); },
       unattach: () => removeCopy(n),
       upload: () => openUpload({ parent: id }),
+      newpage: () => openUpload({ parent: id, kind: 'new' }),
       folder: () => openEdit({ parent: id }),
       edit: () => openEdit({ node: n }),
       up: () => reorder(id, -1),
@@ -646,7 +649,7 @@ function renderPage() {
   const n = byId(S.current);
   return `${versionBanner()}
     <div class="page-top">${crumbsHtml(n)}${barTitle(n)}
-      <div class="toolbar">${modeSeg()}${starBtn(n)}
+      <div class="toolbar">${n.importMode === 'authored' ? '' : modeSeg()}${starBtn(n)}
         ${n.sourceUrl ? `<a class="btn subtle icon hide-mobile" href="${esc(safeUrl(n.sourceUrl))}" target="_blank" rel="noopener noreferrer" title="Open original URL">${ic('ext')}</a>` : ''}
         <button class="btn subtle icon hide-mobile" data-act="download" title="Download HTML">${ic('download')}</button>
         ${S.version ? '' : `<button class="btn subtle" data-act="editpage" title="Edit this page">${ic('pencil')}Edit</button>`}
@@ -689,13 +692,14 @@ async function loadFrame() {
   }
   let doc;
   if (n.importMode === 'clean') doc = withBase(themedReader(restyleReader(html)));   // already an article
+  else if (n.importMode === 'authored') doc = withBase(themedReader(restyleDoc(html)));   // written in the hub: has its own reading style
   else if (S.mode === 'reader') {
     const key = `reader:${n.file}@${(n.type === 'page' && S.version?.sha) || n.copiedAt || n.updatedAt}`;
     if (!S.cache.has(key)) S.cache.set(key, toReaderAsync(html));
     try { setBusy(1); doc = themedReader(await S.cache.get(key)); } finally { setBusy(-1); }
     if (seq !== frameSeq || !document.contains(f)) return;
   } else doc = withBase(html);
-  f.onload = () => { fitFrame(f); wireAnchors(f); mountHighlights(f, n); setTimeout(() => fitFrame(f), 700); };
+  f.onload = () => { fitFrame(f); wireAnchors(f); watchExpands(f); mountHighlights(f, n); setTimeout(() => fitFrame(f), 700); };
   f.srcdoc = doc;
 }
 // `shrink` measures from the minimum height so the frame can also get shorter (after edits).
@@ -723,6 +727,11 @@ function wireAnchors(f) {
   });
 }
 addEventListener('resize', () => { const f = $('#pageFrame'); if (f) fitFrame(f); });
+// Opening or closing an expandable section changes the page height.
+function watchExpands(f) {
+  let d; try { d = f.contentDocument; } catch { return; }
+  d?.addEventListener('toggle', () => fitFrame(f, true), true);
+}
 
 /* ---------- highlights: select text in a page → colour and note (stored beside the page, not in it) ---------- */
 // Pages keep them in pages/<id>.json (node.data, created on the first highlight); links use their details file,
@@ -908,7 +917,7 @@ function leaveEdit() {
   stopEdit();
   return true;
 }
-function stopEdit() { S.edit?.picker?.stop(); S.edit = null; }
+function stopEdit() { S.edit?.picker?.stop(); S.edit = null; closePops(); }
 function cancelEdit() { if (leaveEdit()) render(); }
 addEventListener('beforeunload', (e) => { if (S.edit?.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -917,14 +926,17 @@ function renderEditor(n) {
   const b = (cmd, label, title) => `<button type="button" class="btn subtle icon" data-cmd="${cmd}" title="${title}" aria-label="${title}">${label}</button>`;
   const tools = vis ? `<span class="sep"></span>
       ${b('undo', ic('undo'), 'Undo (Ctrl+Z)')}${b('redo', ic('redo'), 'Redo (Ctrl+Y)')}<span class="sep"></span>
+      <button type="button" class="btn subtle ins-btn" data-cmd="insert" id="edInsert" title="Insert a panel, table, expand, columns… (or type / on an empty line)">${ic('plus')}Insert</button>
       <select id="edBlock" title="Text style" aria-label="Text style"><option value="" hidden>Style</option>${BLOCKS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
       ${b('bold', '<b>B</b>', 'Bold (Ctrl+B)')}${b('italic', '<i>I</i>', 'Italic (Ctrl+I)')}${b('underline', '<u>U</u>', 'Underline (Ctrl+U)')}${b('strikeThrough', '<s>S</s>', 'Strikethrough')}
-      ${b('highlight', '<span class="hl-swatch">ab</span>', 'Highlight')}<span class="sep"></span>
+      ${b('code', ic('code'), 'Inline code')}${b('highlight', '<span class="hl-swatch">ab</span>', 'Highlight')}<span class="sep"></span>
       ${b('insertUnorderedList', ic('ul'), 'Bulleted list')}${b('insertOrderedList', ic('ol'), 'Numbered list')}
-      ${b('link', ic('link'), 'Add link')}${b('unlink', ic('unlink'), 'Remove link')}${b('removeFormat', ic('clearfmt'), 'Clear formatting')}<span class="sep"></span>
+      ${b('link', ic('link'), 'Add link')}${b('unlink', ic('unlink'), 'Remove link')}${b('emoji', ic('emoji'), 'Emoji')}${b('removeFormat', ic('clearfmt'), 'Clear formatting')}<span class="sep"></span>
       <button type="button" class="btn subtle" data-cmd="pick" id="edPick" title="Remove parts of the page (menus, ads, banners): point at a block and click it">${ic('target')}Remove blocks</button>`
     : '';
-  const note = vis
+  const note = vis && n.importMode === 'authored'
+    ? 'Type / on an empty line (or use Insert) to add panels, tables, expandable sections, columns and more. Click a block to change it. Saving creates a new version; older ones stay in Details → History.'
+    : vis
     ? `Editing the saved file directly. Page scripts are paused while you edit${n.allowScripts ? ', so parts of this page that scripts build may look different here' : ''}. Saving creates a new version; older ones stay in Details → History.`
     : 'Editing the HTML source. Switch to Visual to preview. Saving creates a new version; older ones stay in Details → History.';
   return `<div class="page-top static">${crumbsHtml(n)}<span class="chip">${ic('pencil')}Editing</span></div>
@@ -937,7 +949,7 @@ function renderEditor(n) {
       <button type="button" class="btn primary" data-act="editsave" id="edSave">${ic('check')}Save</button></div>
     </div>
     ${vis
-      ? `<div class="frame-wrap editing"><iframe id="pageFrame" title="${esc(n.title)} (editing)" referrerpolicy="no-referrer" sandbox="allow-same-origin"></iframe><div class="pick-box" id="pickBox" hidden><span></span></div></div>`
+      ? `<div class="frame-wrap editing"><iframe id="pageFrame" title="${esc(n.title)} (editing)" referrerpolicy="no-referrer" sandbox="allow-same-origin"></iframe><div class="pick-box" id="pickBox" hidden><span></span></div><div class="block-bar" id="blockBar" role="toolbar" aria-label="Block options" hidden></div></div>`
       : `<div class="frame-note" id="srcNote" hidden></div><textarea id="srcEdit" class="src-edit" spellcheck="false" wrap="off" autocomplete="off" aria-label="HTML source"></textarea>`}
     <div class="frame-note">${ic('lock')}${note}</div>`;
 }
@@ -961,7 +973,7 @@ async function mountEditor() {
     try { setBusy(1); html = await getPageHtml(n); } catch (e) { fail(e); if (S.edit === E) { stopEdit(); render(); } return; } finally { setBusy(-1); }
     if (S.edit !== E) return;
     if (html == null) { toast(`The file ${n.file} was not found in the repository.`, true); stopEdit(); render(); return; }
-    E.original = E.base = n.importMode === 'clean' ? restyleReader(html) : html;
+    E.original = E.base = n.importMode === 'clean' ? restyleReader(html) : n.importMode === 'authored' ? restyleDoc(html) : html;
   }
   E.changed = false;
   if (E.tab === 'source') {
@@ -977,19 +989,29 @@ async function mountEditor() {
   const f = $('#pageFrame'); if (!f) return;
   fitFrame(f);
   let fitTimer;
-  const refit = () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { E.picker?.draw(); fitFrame(f, true); }, 150); };
+  const refit = () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { E.picker?.draw(); fitFrame(f, true); placeBlockBar(); }, 150); };
   f.onload = () => {
     f.onload = null;
     if (S.edit !== E) return;
     const d = f.contentDocument;
     d.designMode = 'on';
     try { d.execCommand('styleWithCSS', false, false); } catch { /* older engines */ }
-    E.picker = new Picker(f, $('#pickBox'), { onChange: () => { markChanged(); refit(); }, onExit: () => setPicking(false) });
-    d.addEventListener('input', (e) => { if (!/^history/.test(e.inputType || '')) E.picker.nativeEdit(); markChanged(); refit(); syncToolbar(); });
+    prepareEditing(d);
+    addEditorStyles(d);
+    E.picker = new Picker(f, $('#pickBox'), { onChange: () => { markChanged(); refit(); updateBlockBar(); }, onExit: () => setPicking(false) });
+    d.addEventListener('input', (e) => { if (!/^history/.test(e.inputType || '')) E.picker.nativeEdit(); markChanged(); refit(); syncToolbar(); updateBlockBar(); });
     d.addEventListener('keydown', editorKey);
-    d.addEventListener('selectionchange', syncToolbar);
-    // Files dropped on the page would make the frame navigate to them.
-    ['dragover', 'drop'].forEach((t) => d.addEventListener(t, (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); }));
+    d.addEventListener('selectionchange', () => { syncToolbar(); updateBlockBar(); });
+    d.addEventListener('click', editorClick, true);
+    d.addEventListener('beforeinput', editorBeforeInput);
+    d.addEventListener('paste', editorPaste);
+    d.addEventListener('mousedown', closePops);
+    // Files dropped on the page would make the frame navigate to them; images are added to the page.
+    ['dragover', 'drop'].forEach((t) => d.addEventListener(t, (e) => {
+      if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+      e.preventDefault();
+      if (t === 'drop') editorDrop(e, d);
+    }));
     fitFrame(f); setTimeout(() => fitFrame(f), 700);
   };
   f.srcdoc = E.base;
@@ -999,7 +1021,9 @@ function currentEditHtml() {
   const E = S.edit;
   if (!E.changed) return E.base;
   if (E.tab === 'source') return unfoldData($('#srcEdit').value, E.fold.blobs);
-  return serializeDoc($('#pageFrame').contentDocument);
+  const d = $('#pageFrame').contentDocument;
+  const restore = prepareSave(d);   // closed expands, helper paragraphs, table of contents
+  try { return serializeDoc(d); } finally { restore(); }
 }
 function switchEditTab(tab) {
   const E = S.edit; const n = E && byId(E.id);
@@ -1022,11 +1046,15 @@ function editCmd(cmd, value) {
   const p = E.picker;
   if (cmd === 'pick') { setPicking(!p.on); return; }
   if (cmd !== 'undo' && cmd !== 'redo' && p.on) setPicking(false);
+  if (cmd !== 'insert' && cmd !== 'emoji') closePops();
   switch (cmd) {
-    case 'undo': if (!(p.canUndo() && p.undo())) exec('undo'); break;
-    case 'redo': if (!(p.canRedo() && p.redo())) exec('redo'); break;
+    case 'undo': undoStep(p); break;
+    case 'redo': redoStep(p); break;
     case 'formatBlock': if (value) exec('formatBlock', value); break;
     case 'highlight': exec('hiliteColor', '#fff59d'); break;
+    case 'insert': openInsertMenu({ anchor: $('#edInsert') }); return;
+    case 'emoji': openEmoji($('#editor [data-cmd="emoji"]').getBoundingClientRect()); return;
+    case 'code': own((d) => toggleCode(d)); break;
     case 'link': {
       const url = normalizeLinkUrl(prompt('Link address', 'https://'));
       if (url === null) toast('Enter a web address starting with https://', true);
@@ -1037,6 +1065,17 @@ function editCmd(cmd, value) {
   }
   syncToolbar();
 }
+// The browser undoes typing and formatting; inserted, moved and removed blocks are on the Picker's stack.
+// The most recent kind goes first, and when the browser has nothing left to undo, the Picker's steps follow.
+function nativeHistory(type) {
+  const d = editDoc(); if (!d) return false;
+  let did = false; const h = (e) => { if (e.inputType === type) did = true; };
+  d.addEventListener('input', h);
+  try { exec(type === 'historyUndo' ? 'undo' : 'redo'); } finally { d.removeEventListener('input', h); }
+  return did;
+}
+function undoStep(p) { if (!(p.canUndo() && p.undo()) && !nativeHistory('historyUndo') && p.done.length) p.undo(); }
+function redoStep(p) { if (!(p.canRedo() && p.redo())) nativeHistory('historyRedo'); }
 function setPicking(on) {
   const p = S.edit?.picker; if (!p) return;
   if (on) p.start(); else p.stop();
@@ -1051,6 +1090,8 @@ function syncToolbar() {
     $(`#editor [data-cmd="${c}"]`)?.classList.toggle('on', !!q(() => d.queryCommandState(c)));
   });
   const sel = $('#edBlock');
+  const r = selRange(d); const at = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement);
+  $('#editor [data-cmd="code"]')?.classList.toggle('on', !!at?.closest('code'));
   if (sel) { const v = String(q(() => d.queryCommandValue('formatBlock')) || '').toLowerCase(); sel.value = BLOCKS.some(([x]) => x === v) ? v : ''; }
 }
 /** Shortcuts inside the edited page (its key events don't reach the hub's document). */
@@ -1059,8 +1100,9 @@ function editorKey(e) {
   const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
   if (mod && k === 's') { e.preventDefault(); saveEdit(); return; }
   const p = E.tab === 'visual' && E.picker; if (!p) return;
-  if (mod && k === 'z' && !e.shiftKey && p.canUndo()) { e.preventDefault(); p.undo(); }
-  else if (mod && (k === 'y' || (k === 'z' && e.shiftKey)) && p.canRedo()) { e.preventDefault(); p.redo(); }
+  if (mod && k === 'z' && !e.shiftKey) { e.preventDefault(); undoStep(p); }
+  else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redoStep(p); }
+  else if (!p.on) editorKeyBlocks(e, editDoc());
 }
 // Ctrl+S also works when focus is on the editor toolbar.
 document.addEventListener('keydown', (e) => { if (S.edit && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveEdit(); } });
@@ -1074,7 +1116,7 @@ async function saveEdit() {
   const size = byteLength(html);
   if (size > MAX_SIZE) { toast(`The page is ${fmtSize(size)}. GitHub accepts files up to 100 MB.`, true); return; }
   // Freeze the editor so nothing typed during the commit gets lost.
-  E.saving = true; syncEditState(); E.picker?.stop(); setPicking(false);
+  E.saving = true; syncEditState(); E.picker?.stop(); setPicking(false); closePops(); hideBlockBar();
   const d = E.tab === 'visual' ? editDoc() : null; const t = $('#srcEdit');
   if (d) d.designMode = 'off'; if (t) t.readOnly = true;
   const now = new Date().toISOString();
@@ -1093,6 +1135,388 @@ async function saveEdit() {
     if (S.edit === E) { if (d) d.designMode = 'on'; if (t) t.readOnly = false; syncEditState(); }
     fail(e);
   }
+}
+
+/* ---------- building blocks: Insert menu, "/" on an empty line, block toolbar, emoji, images ---------- */
+// The blocks themselves (and their undo operations) are in compose.js; these are recorded on the Picker's stack.
+const panelIcon = (t) => `<svg class="pi pi-${t}" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="${ICON_PATHS[t]}"/></svg>`;
+const layoutIcon = (l) => {
+  const parts = l.split('-').map(Number); const sum = parts.reduce((a, b) => a + b, 0); const gap = 1.5; const w = 13 - gap * (parts.length - 1);
+  let x = 1.5;
+  return `<svg class="i" viewBox="0 0 16 16" aria-hidden="true">${parts.map((p) => { const r = `<rect x="${x.toFixed(2)}" y="3" width="${(w * p / sum).toFixed(2)}" height="10" rx="1"/>`; x += w * p / sum + gap; return r; }).join('')}</svg>`;
+};
+const hIcon = (k) => `<span class="ins-h">H${k}</span>`;
+const INSERTS = [
+  { group: 'Text', id: 'h1', label: 'Heading 1', icon: hIcon(1), keys: 'h1 title big', run: () => exec('formatBlock', 'h1') },
+  { group: 'Text', id: 'h2', label: 'Heading 2', icon: hIcon(2), keys: 'h2 subtitle section', run: () => exec('formatBlock', 'h2') },
+  { group: 'Text', id: 'h3', label: 'Heading 3', icon: hIcon(3), keys: 'h3 small heading', run: () => exec('formatBlock', 'h3') },
+  { group: 'Text', id: 'ul', label: 'Bulleted list', icon: ic('ul'), keys: 'bullet unordered points', run: () => exec('insertUnorderedList') },
+  { group: 'Text', id: 'ol', label: 'Numbered list', icon: ic('ol'), keys: 'ordered steps numbers', run: () => exec('insertOrderedList') },
+  { group: 'Text', id: 'quote', label: 'Quote', icon: ic('quote'), keys: 'blockquote citation', run: () => exec('formatBlock', 'blockquote') },
+  ...PANEL_TYPES.map(([t, name]) => ({ group: 'Panels', id: `panel-${t}`, label: `${name} panel`, icon: panelIcon(t), keys: `panel callout box highlight ${t}`, run: (d) => insertBlock(d, BLOCK.panel(t)) })),
+  { group: 'Blocks', id: 'expand', label: 'Expand', desc: 'A section readers open and close', icon: ic('expand'), keys: 'collapse toggle details accordion faq hide', run: (d) => insertBlock(d, BLOCK.expand()) },
+  { group: 'Blocks', id: 'card', label: 'Card', desc: 'A box with a heading, for one topic', icon: ic('card'), keys: 'box section heading frame table', run: (d) => insertBlock(d, BLOCK.card()) },
+  { group: 'Blocks', id: 'table', label: 'Table', desc: '3 × 3 with a header row', icon: ic('table'), keys: 'grid rows columns cells', run: (d) => insertBlock(d, BLOCK.table()) },
+  { group: 'Blocks', id: 'code', label: 'Code block', icon: ic('code'), keys: 'snippet pre monospace sql script', run: (d) => insertBlock(d, BLOCK.code()) },
+  { group: 'Blocks', id: 'toc', label: 'Table of contents', desc: 'Links to the headings on this page', icon: ic('toc'), keys: 'toc contents index headings outline', run: (d) => insertBlock(d, BLOCK.toc()) },
+  { group: 'Blocks', id: 'divider', label: 'Divider', icon: ic('divider'), keys: 'line rule hr separator', run: (d) => insertBlock(d, BLOCK.divider()) },
+  { group: 'Blocks', id: 'image', label: 'Image', desc: 'From a file. You can also paste or drop one.', icon: ic('image'), keys: 'picture photo screenshot', run: () => { pickPageImage(); } },
+  ...LAYOUTS.filter(([l]) => l !== '1-2').map(([l, name]) => ({ group: 'Layout', id: `cols-${l}`, label: `Columns: ${name.toLowerCase()}`, icon: layoutIcon(l), keys: 'columns layout side by side sidebar two three', run: (d) => insertBlock(d, BLOCK.cols(l), { outsideCols: true }) })),
+  { group: 'Inline', id: 'status', label: 'Status', desc: 'A coloured label, like IN PROGRESS', icon: ic('status'), keys: 'lozenge label badge tag state', run: (d) => insertInline(d, INLINE.status()) },
+  { group: 'Inline', id: 'button', label: 'Button link', icon: ic('button'), keys: 'link cta call to action', run: (d) => askButton(d) },
+  { group: 'Inline', id: 'date', label: 'Date', desc: "Today's date", icon: ic('date'), keys: 'today time day', run: (d) => insertInline(d, INLINE.date()) },
+  { group: 'Inline', id: 'emoji', label: 'Emoji', icon: ic('emoji'), keys: 'smiley icon face', run: () => { openEmoji(IM.at); } },
+  { group: 'Inline', id: 'link', label: 'Link', icon: ic('link'), keys: 'url address web', run: () => { editCmd('link'); } },
+  { group: 'Inline', id: 'icode', label: 'Inline code', icon: '<span class="ins-h">&lt;/&gt;</span>', keys: 'code monospace', run: (d) => toggleCode(d) },
+];
+
+/** Runs an editing step on the page and records its undo operation (false = not possible here). */
+function own(fn) {
+  const E = S.edit; const d = editDoc(); if (!E?.picker || !d) return;
+  if (E.picker.on) setPicking(false);
+  $('#pageFrame').contentWindow.focus();
+  let op;
+  try { op = fn(d); } catch (e) { console.error(e); toast('That could not be added here', true); return; }
+  if (op === false) toast('Select text inside one paragraph', true);
+  else if (op && typeof op.undo === 'function') E.picker.record(op);
+  updateBlockBar();
+}
+function restoreSel(d, range) {
+  if (!range || !d.contains(range.startContainer)) return;
+  const s = d.getSelection(); s.removeAllRanges(); s.addRange(range);
+}
+/** Viewport rectangle of the caret in the edited page (for menus opened with "/"). */
+function caretRect(d, range) {
+  const f = $('#pageFrame').getBoundingClientRect();
+  let r = range?.getBoundingClientRect();
+  if (!r || (!r.width && !r.height)) r = (range?.startContainer.nodeType === 1 ? range.startContainer : range?.startContainer.parentElement)?.getBoundingClientRect();
+  if (!r) return f;
+  return { left: f.left + r.left, top: f.top + r.top, bottom: f.top + r.bottom, right: f.left + r.right };
+}
+function placePop(el, r) {
+  const w = el.offsetWidth; const h = el.offsetHeight;
+  let top = r.bottom + 4; if (top + h > innerHeight - 8) top = r.top - h - 4;
+  top = Math.max(8, Math.min(top, innerHeight - h - 8));   // the caret may be scrolled out of view
+  el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  el.style.top = top + 'px';
+}
+
+// Insert menu
+const IM = { slash: false, range: null, list: [], index: 0, at: null };
+function openInsertMenu({ anchor, slash = false } = {}) {
+  const d = editDoc(); if (!d || !S.edit?.picker || S.edit.saving) return;
+  closePops();
+  if (S.edit.picker.on) setPicking(false);
+  IM.range = selRange(d)?.cloneRange() || null;
+  IM.slash = slash; IM.index = 0;
+  IM.at = slash ? caretRect(d, IM.range) : anchor.getBoundingClientRect();
+  $('#insQ').value = '';
+  renderInsertList();
+  $('#insMenu').classList.add('open');
+  placePop($('#insMenu'), IM.at);
+  $('#insQ').focus();
+}
+function renderInsertList() {
+  const words = $('#insQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // Matches in the name rank above matches in the description or search words ("table" → Table before Card).
+  const score = (it) => words.reduce((s, w) => { const l = it.label.toLowerCase(); return s + (l.startsWith(w) ? 3 : new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(l) ? 2 : l.includes(w) ? 1 : 0); }, 0);
+  IM.list = INSERTS.filter((it) => { const hay = `${it.label} ${it.keys || ''} ${it.desc || ''} ${it.group}`.toLowerCase(); return words.every((w) => hay.includes(w)); })
+    .map((it, i) => [it, score(it), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([it]) => it);
+  IM.index = Math.min(IM.index, Math.max(0, IM.list.length - 1));
+  let group = null;
+  $('#insList').innerHTML = IM.list.length ? IM.list.map((it, i) => {
+    const head = !words.length && it.group !== group ? `<div class="ins-group">${esc(it.group)}</div>` : '';
+    group = it.group;
+    return `${head}<button type="button" class="ins-item${i === IM.index ? ' on' : ''}" data-ins="${i}"><span class="ins-ic">${it.icon}</span><span><b>${esc(it.label)}</b>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}</span></button>`;
+  }).join('') : '<div class="ins-empty">Nothing matches</div>';
+  $('#insList .ins-item.on')?.scrollIntoView({ block: 'nearest' });
+}
+function closeInsertMenu({ typed = false } = {}) {
+  const m = $('#insMenu'); if (!m.classList.contains('open')) return;
+  m.classList.remove('open');
+  const d = editDoc(); if (!d) return;
+  $('#pageFrame').contentWindow.focus();
+  restoreSel(d, IM.range);
+  if (typed && IM.slash) exec('insertText', '/' + $('#insQ').value);   // Esc after "/": keep what was typed
+}
+function chooseInsert(i) {
+  const it = IM.list[i]; if (!it) return;
+  closeInsertMenu();
+  own(it.run);
+}
+$('#insQ').addEventListener('input', () => { IM.index = 0; renderInsertList(); });
+$('#insQ').addEventListener('keydown', (e) => {
+  const n = IM.list.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); if (!n) return;
+    IM.index = (IM.index + (e.key === 'ArrowDown' ? 1 : -1) + n) % n; renderInsertList();
+  } else if (e.key === 'Enter') { e.preventDefault(); chooseInsert(IM.index); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeInsertMenu({ typed: true }); }
+  else if (e.key === 'Backspace' && !e.target.value && IM.slash) { e.preventDefault(); closeInsertMenu(); }
+});
+$('#insList').addEventListener('mousedown', (e) => e.preventDefault());
+$('#insList').addEventListener('click', (e) => { const b = e.target.closest('[data-ins]'); if (b) chooseInsert(+b.dataset.ins); });
+$('#insList').addEventListener('mousemove', (e) => {
+  const b = e.target.closest('[data-ins]'); if (!b || +b.dataset.ins === IM.index) return;
+  IM.index = +b.dataset.ins; $$('#insList .ins-item').forEach((x) => x.classList.toggle('on', x === b));
+});
+
+// Emoji
+const EM = { range: null };
+const recentEmoji = () => { const r = store.get(K.emoji); return Array.isArray(r) ? r.filter((x) => typeof x === 'string').slice(0, 16) : []; };
+function openEmoji(at) {
+  const d = editDoc(); if (!d) return;
+  closePops();
+  EM.range = selRange(d)?.cloneRange() || null;
+  $('#emojiQ').value = '';
+  renderEmoji();
+  $('#emojiPop').classList.add('open');
+  placePop($('#emojiPop'), at || caretRect(d, EM.range));
+  $('#emojiQ').focus();
+}
+function renderEmoji() {
+  const words = $('#emojiQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = EMOJI.filter(([, k]) => words.every((w) => k.includes(w)));
+  const btn = (c) => `<button type="button" data-emoji="${esc(c)}" title="${esc((EMOJI.find((x) => x[0] === c) || ['', ''])[1].split(' ')[0])}">${esc(c)}</button>`;
+  const recent = words.length ? [] : recentEmoji();
+  $('#emojiGrid').innerHTML = (recent.length ? `<div class="ins-group">Recent</div>${recent.map(btn).join('')}<div class="ins-group">All</div>` : '')
+    + (hits.length ? hits.map(([c]) => btn(c)).join('') : '<div class="ins-empty">No emoji found</div>');
+}
+function closeEmoji() {
+  const p = $('#emojiPop'); if (!p.classList.contains('open')) return;
+  p.classList.remove('open');
+  const d = editDoc(); if (!d) return;
+  $('#pageFrame').contentWindow.focus();
+  restoreSel(d, EM.range);
+}
+function pickEmoji(c) {
+  closeEmoji();
+  exec('insertText', c);
+  store.set(K.emoji, [c, ...recentEmoji().filter((x) => x !== c)].slice(0, 16));
+}
+$('#emojiQ').addEventListener('input', renderEmoji);
+$('#emojiQ').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEmoji(); }
+  else if (e.key === 'Enter') { e.preventDefault(); const b = $('#emojiGrid [data-emoji]'); if (b) pickEmoji(b.dataset.emoji); }
+});
+$('#emojiGrid').addEventListener('mousedown', (e) => e.preventDefault());
+$('#emojiGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-emoji]'); if (b) pickEmoji(b.dataset.emoji); });
+
+function closePops() { closeInsertMenu(); closeEmoji(); }
+document.addEventListener('mousedown', (e) => {
+  if (!e.target.closest('#insMenu') && $('#insMenu').classList.contains('open')) closeInsertMenu();
+  if (!e.target.closest('#emojiPop') && $('#emojiPop').classList.contains('open')) closeEmoji();
+});
+
+// Button links and images
+function askButton(d) {
+  const label = prompt('Button text', 'Open');
+  if (!label?.trim()) return null;
+  const url = normalizeLinkUrl(prompt('Link address', 'https://'));
+  if (url === null) { toast('Enter a web address starting with https://', true); return null; }
+  if (!url || url === 'https://') return null;
+  return insertInline(d, INLINE.button(label.trim(), url));
+}
+const PAGE_IMG_MAX = { w: 1800, h: 6000, keepBytes: 500 * 1024 };
+function pickPageImage() { $('#edImgPick').click(); }
+$('#edImgPick').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; insertImages(fs); };
+const toDataUrl = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); });
+/** Images are stored inside the page as data URIs (big ones are downscaled first), so the page stays one file. */
+async function insertImages(files) {
+  const E = S.edit;
+  for (const file of files.filter((f) => f.type.startsWith('image/'))) {
+    let url;
+    try {
+      setBusy(1);
+      const blob = /gif|svg/.test(file.type) ? file : await shrinkImage(file, PAGE_IMG_MAX);
+      url = await toDataUrl(blob);
+    } catch (e) { fail(e); return; } finally { setBusy(-1); }
+    if (S.edit !== E || !editDoc()) return;
+    if (url.length > 15 * 1048576) { toast(`${file.name} is too large to put in the page`, true); continue; }
+    own((d) => insertBlock(d, BLOCK.image(url, file.name.replace(/\.[^.]+$/, ''))));
+  }
+}
+
+// The toolbar that floats above the block holding the caret (panel type, table rows and columns, …)
+const BB = { a: null };
+function hideBlockBar() {
+  const bar = $('#blockBar'); if (bar) bar.hidden = true;
+  editDoc()?.querySelectorAll('[data-rh-active]').forEach((x) => x.removeAttribute('data-rh-active'));
+  BB.a = null;
+}
+function updateBlockBar() {
+  const bar = $('#blockBar'); const d = editDoc(); const E = S.edit;
+  if (!bar || !d || !E?.picker || E.saving || E.picker.on) { hideBlockBar(); return; }
+  const a = activeBlock(d);
+  d.querySelectorAll('[data-rh-active]').forEach((x) => { if (x !== a?.el) x.removeAttribute('data-rh-active'); });
+  if (!a?.el?.isConnected) { bar.hidden = true; BB.a = null; return; }
+  a.el.setAttribute('data-rh-active', '');
+  BB.a = a;
+  bar.innerHTML = blockBarHtml(a);
+  bar.hidden = false;
+  placeBlockBar();
+}
+function blockBarHtml(a) {
+  const b = (act, label, title, pressed) => `<button type="button" data-bb="${act}" title="${esc(title)}" aria-label="${esc(title)}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${label}</button>`;
+  const sep = '<span class="sep"></span>';
+  const name = { panel: 'panel', expand: 'expand', table: a.el.classList.contains('rh-card') ? 'card' : 'table', cols: 'columns', code: 'code block', toc: 'table of contents', status: 'status', button: 'button', image: 'image', divider: 'divider' }[a.kind];
+  const del = b('delete', ic('trash'), `Delete ${name}`);
+  const el = a.el;
+  switch (a.kind) {
+    case 'panel': return `<span class="lbl">Panel</span>${PANEL_TYPES.map(([t, n]) => b(`type:${t}`, panelIcon(t), `${n} panel`, (el.dataset.type || 'info') === t)).join('')}${sep}${del}`;
+    case 'expand': {
+      const closed = el.hasAttribute('data-rh-closed');
+      return `<span class="lbl">Expand</span>${b('closed', closed ? 'Starts collapsed' : 'Starts open', closed ? 'Readers see it collapsed. Click to show it open.' : 'Readers see it open. Click to show it collapsed.')}${sep}${del}`;
+    }
+    case 'table': return `<span class="lbl">${a.el.classList.contains('rh-card') ? 'Card' : 'Table'}</span>`
+      + b('table:rowAbove', ic('row-above'), 'Add row above') + b('table:rowBelow', ic('row-below'), 'Add row below')
+      + b('table:colLeft', ic('col-left'), 'Add column left') + b('table:colRight', ic('col-right'), 'Add column right') + sep
+      + b('table:delRow', ic('row-del'), 'Delete row') + b('table:delCol', ic('col-del'), 'Delete column')
+      + b('table:header', ic('head-row'), 'Header row', el.rows[0] ? [...el.rows[0].cells].every((c) => c.tagName === 'TH') : false) + sep + del;
+    case 'cols': return `<span class="lbl">Columns</span>${LAYOUTS.map(([l, n]) => b(`layout:${l}`, layoutIcon(l), n, (el.dataset.layout || '2-1') === l)).join('')}${sep}${b('unwrap', 'Remove columns', 'Remove the columns, keep their content')}${del}`;
+    case 'status': return `<span class="lbl">Status</span>${STATUS_COLORS.map(([c, n]) => b(`color:${c}`, `<span class="dot st-${c}"></span>`, n, (el.dataset.color || 'grey') === c)).join('')}${sep}${del}`;
+    case 'button': return `${b('link', `${ic('link')}Edit link`, 'Change the text and address')}${sep}${del}`;
+    case 'image': return `<span class="lbl">Width</span>${[['25', 'S'], ['50', 'M'], ['75', 'L'], ['full', 'Full']].map(([v, t]) => b(`width:${v}`, t, v === 'full' ? 'Natural size (up to the page width)' : `${v}% of the page width`, v === 'full' ? !el.style.width : el.style.width === `${v}%`)).join('')}${sep}${b('alt', 'Alt text', 'Describe the image')}${del}`;
+    case 'toc': return `<span class="lbl">Table of contents</span>${b('toc', `${ic('redo')}Update`, 'Update from the headings (also happens when you save)')}${sep}${del}`;
+    case 'code': return `<span class="lbl">Code block</span>${del}`;
+    default: return del;
+  }
+}
+function placeBlockBar() {
+  const bar = $('#blockBar'); const a = BB.a; const f = $('#pageFrame');
+  if (!bar || bar.hidden || !a?.el?.isConnected || !f) return;
+  const wrap = bar.parentElement.getBoundingClientRect(); const fr = f.getBoundingClientRect();
+  const r = a.el.getBoundingClientRect();
+  const visTop = ($('#editor')?.getBoundingClientRect().bottom ?? 0) + 6 - wrap.top;
+  const h = bar.offsetHeight;
+  let top = fr.top - wrap.top + r.top - h - 6;
+  if (top < visTop) top = Math.min(visTop, fr.top - wrap.top + r.bottom + 6);
+  const left = Math.max(4, Math.min(fr.left - wrap.left + r.left, wrap.width - bar.offsetWidth - 4));
+  bar.style.top = Math.max(0, top) + 'px'; bar.style.left = left + 'px';
+}
+$('#main').addEventListener('scroll', () => { if (S.edit) placeBlockBar(); }, { passive: true });
+function blockAction(act) {
+  const a = BB.a; const E = S.edit; const d = editDoc();
+  if (!a?.el?.isConnected || !E?.picker || !d || E.saving) return;
+  const el = a.el; const [k, v] = act.split(':');
+  $('#pageFrame').contentWindow.focus();
+  if (k === 'delete') { hideBlockBar(); E.picker.removeEl(el); return; }
+  let op = null;
+  if (k === 'type') op = attrOp(el, 'data-type', v);
+  else if (k === 'closed') op = attrOp(el, 'data-rh-closed', el.hasAttribute('data-rh-closed') ? null : '');
+  else if (k === 'color') op = attrOp(el, 'data-color', v);
+  else if (k === 'layout') op = setLayout(el, v);
+  else if (k === 'unwrap') { hideBlockBar(); op = unwrapCols(el); }
+  else if (k === 'width') op = attrOp(el, 'style', v === 'full' ? null : `width:${v}%`);
+  else if (k === 'alt') { const t = prompt('Describe the image (alt text)', el.getAttribute('alt') || ''); if (t !== null) op = attrOp(el, 'alt', t.trim()); }
+  else if (k === 'link') {
+    const label = prompt('Button text', el.textContent.trim()); if (label === null) return;
+    const url = normalizeLinkUrl(prompt('Link address', el.getAttribute('href') || 'https://'));
+    if (url === null) { toast('Enter a web address starting with https://', true); return; }
+    if (url) op = snapshotOp(el, () => { el.setAttribute('href', url); el.textContent = label.trim() || url; });
+  } else if (k === 'toc') { op = snapshotOp(el, () => { refreshTocs(d); }); }
+  else if (k === 'table') {
+    op = changeTable(a.cell, v);
+    if (!op && (v === 'delRow' || v === 'delCol')) { hideBlockBar(); E.picker.removeEl(el); return; }
+  }
+  if (op) E.picker.record(op);
+  updateBlockBar();
+}
+
+// Keys inside the edited page
+function editorKeyBlocks(e, d) {
+  const mod = e.ctrlKey || e.metaKey;
+  const r = selRange(d); if (!r) return;
+  const el = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+  if (e.key === '/' && !mod && !e.altKey && r.collapsed) {
+    const blk = el.closest('p,h1,h2,h3,h4,h5,h6,div');
+    if (blk && isBlank(blk) && !el.closest('pre,summary,nav.rh-toc')) { e.preventDefault(); openInsertMenu({ slash: true }); }
+    return;
+  }
+  if (e.key === 'Enter' && !e.shiftKey && !mod && r.collapsed) {
+    const sum = el.closest('summary');
+    if (sum?.parentElement?.matches('details')) {   // the expand's title: go to its first line
+      e.preventDefault();
+      const det = sum.parentElement;
+      let body = det.querySelector(':scope > .rh-expand-body') || [...det.children].find((x) => x !== sum);
+      if (!body) { body = d.createElement('div'); body.className = 'rh-expand-body'; det.appendChild(body); }
+      if (!body.firstElementChild) { const p = d.createElement('p'); p.appendChild(d.createElement('br')); body.appendChild(p); }
+      caretInto(body.firstElementChild);
+      return;
+    }
+    const th = el.closest('th');
+    if (th?.parentElement.rowIndex === 0 && th.closest('table.rh-card')) {   // a card's title: go to the card's content
+      e.preventDefault();
+      const cell = th.closest('table').rows[1]?.cells[0];
+      if (!cell) { own(() => changeTable(th, 'rowBelow')); return; }
+      if (!cell.firstElementChild) { const p = d.createElement('p'); p.appendChild(d.createElement('br')); cell.appendChild(p); }
+      caretInto(cell.firstElementChild);
+      return;
+    }
+    // An empty last line in a panel, expand or quote leaves the box, like pressing Enter twice in a list.
+    const p = el.closest('p');
+    const box = p?.parentElement;
+    if (p && isBlank(p) && !p.nextElementSibling && p.previousElementSibling && box?.matches('.rh-panel,.rh-expand-body,blockquote')) {
+      e.preventDefault();
+      const outer = box.matches('.rh-expand-body') ? box.closest('details') : box;
+      own(() => moveOp(p, outer.parentNode, outer.nextSibling));
+      caretInto(p);
+    }
+    return;
+  }
+  if (e.key === 'Tab' && !mod && !e.altKey) {
+    if (el.closest('pre')) { e.preventDefault(); if (!e.shiftKey) exec('insertText', '    '); return; }
+    if (el.closest('li')) { e.preventDefault(); exec(e.shiftKey ? 'outdent' : 'indent'); return; }
+    const cell = el.closest('td,th');
+    if (cell) {
+      e.preventDefault();
+      const table = cell.closest('table');
+      const cells = [...table.querySelectorAll('td,th')].filter((c) => c.closest('table') === table);
+      const next = cells[cells.indexOf(cell) + (e.shiftKey ? -1 : 1)];
+      if (next) caretInto(next); else if (!e.shiftKey) own(() => changeTable(cell, 'rowBelow'));
+    }
+  }
+}
+function editorClick(e) {
+  if (S.edit?.picker?.on) return;
+  if (e.target.closest?.('summary')) e.preventDefault();   // expands stay open while editing; the click still places the caret
+  const img = e.target.closest?.('img');
+  if (img) {
+    const d = img.ownerDocument; const r = d.createRange(); r.selectNode(img);
+    const s = d.getSelection(); s.removeAllRanges(); s.addRange(r);
+    updateBlockBar();
+  }
+}
+// The table of contents is rebuilt from the headings, so typing into it is blocked.
+function editorBeforeInput(e) {
+  const d = editDoc(); const r = d && selRange(d); if (!r || /^history/.test(e.inputType)) return;
+  const n = r.commonAncestorContainer; const el = n.nodeType === 1 ? n : n.parentElement;
+  if (el?.closest('nav.rh-toc')) { e.preventDefault(); toast('The table of contents fills in from the headings. Edit the headings instead.'); }
+}
+function editorPaste(e) {
+  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  e.preventDefault();
+  insertImages(files);
+}
+function editorDrop(e, d) {
+  const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  const pos = d.caretRangeFromPoint?.(e.clientX, e.clientY);
+  if (pos) { const s = d.getSelection(); s.removeAllRanges(); s.addRange(pos); }
+  insertImages(files);
+}
+/** Helper styles while editing (stripped when saving): column outlines, collapsed-expand labels, the page's Light/Dark colours. */
+function addEditorStyles(d) {
+  const st = d.createElement('style'); st.setAttribute('data-rh-editor', ''); st.textContent = EDITOR_CSS;
+  (d.head || d.documentElement).appendChild(st);
+  setEditorTheme(d);
+}
+function setEditorTheme(d) {
+  if (!isDoc(d)) return;
+  let st = d.querySelector('style[data-rh-editor-theme]');
+  if (!st) { st = d.createElement('style'); st.setAttribute('data-rh-editor', ''); st.setAttribute('data-rh-editor-theme', ''); (d.head || d.documentElement).appendChild(st); }
+  st.textContent = docThemeCss(themeMode);
 }
 
 /* ================================================================== */
@@ -1220,14 +1644,14 @@ async function pasteCover(n) {
   }
 }
 /** Downscales big images (WebP, or JPEG where WebP can't be encoded); small ones are kept as they are. */
-async function shrinkImage(file) {
+async function shrinkImage(file, max = COVER_MAX) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image(); img.src = url;
     try { await img.decode(); } catch { throw new Error('That file could not be read as an image.'); }
     const w0 = img.naturalWidth || 1280; const h0 = img.naturalHeight || 720;
-    const k = Math.min(1, COVER_MAX.w / w0, COVER_MAX.h / h0);
-    if (k === 1 && file.size <= COVER_MAX.keepBytes && COVER_EXT[file.type]) return file;
+    const k = Math.min(1, max.w / w0, max.h / h0);
+    if (k === 1 && file.size <= max.keepBytes && COVER_EXT[file.type]) return file;
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -1439,6 +1863,7 @@ $('#content').addEventListener('click', (e) => {
   const m = e.target.closest('[data-mode]');
   if (m) { S.mode = m.dataset.mode; render(); return; }
   const cmd = e.target.closest('[data-cmd]'); if (cmd) { editCmd(cmd.dataset.cmd); return; }
+  const bb = e.target.closest('[data-bb]'); if (bb) { blockAction(bb.dataset.bb); return; }
   const et = e.target.closest('[data-etab]'); if (et) { switchEditTab(et.dataset.etab); return; }
   const n = byId(S.current);
   const st = e.target.closest('[data-status]'); if (st && n) { setStatus(n, st.dataset.status); return; }
@@ -1513,7 +1938,7 @@ $('#content').addEventListener('click', (e) => {
   })[a]?.();
 });
 // Editor toolbar buttons must not take focus or the selection away from the page being edited.
-$('#content').addEventListener('mousedown', (e) => { if (e.target.closest('[data-cmd]')) e.preventDefault(); });
+$('#content').addEventListener('mousedown', (e) => { if (e.target.closest('[data-cmd],[data-bb]')) e.preventDefault(); });
 $('#content').addEventListener('change', (e) => { if (e.target.id === 'edBlock') editCmd('formatBlock', e.target.value); });
 $('#content').addEventListener('keydown', (e) => {
   const form = e.target.closest('.inline-form'); if (!form) return;
@@ -1566,7 +1991,7 @@ async function renderDetails() {
         <dt>Location</dt><dd>${esc(locationText(n))}</dd>
         <dt>Repo file</dt><dd><code>${esc(n.file)}</code></dd>
         <dt>Size</dt><dd>${esc(fmtSize(n.size))}</dd>
-        <dt>Stored as</dt><dd>${n.importMode === 'clean' ? 'Clean article' : 'Original page'}</dd>
+        <dt>Stored as</dt><dd>${n.importMode === 'clean' ? 'Clean article' : n.importMode === 'authored' ? 'Page written in the hub' : 'Original page'}</dd>
         <dt>Scripts</dt><dd>${n.allowScripts ? '<span class="badge warn">Allowed (isolated)</span>' : '<span class="badge">Blocked</span>'}</dd>
         <dt>Source</dt><dd>${n.sourceUrl ? `<a href="${esc(safeUrl(n.sourceUrl))}" target="_blank" rel="noopener noreferrer">${esc(n.sourceUrl)}</a>` : '–'}</dd>`;
     body.innerHTML = `<dl class="kv">${rows}
@@ -1778,6 +2203,7 @@ const TP = {
   f: new TagPicker($('#fTags'), { source: allTags }),
   l: new TagPicker($('#lTags'), { source: allTags, onChange: () => updateLinkPreview() }),
   e: new TagPicker($('#eTags2'), { source: allTags }),
+  n: new TagPicker($('#nTags'), { source: allTags }),
 };
 const U = { res: null, replace: null, attachTo: null, pv: 'original', pvSeq: 0, clean: null, seq: 0, kind: 'html', link: null, linkSeq: 0, titleDirty: false, descDirty: false };
 
@@ -1794,7 +2220,7 @@ function openUpload({ parent, replace, attachTo, entries, kind, url, clip } = {}
   $('#pvFrame').hidden = true; $('#pvPh').hidden = false; $('#pvFrame').srcdoc = '';
   const defParent = replace ? replace.parent : parent !== undefined ? parent : (S.view === 'page' ? byId(S.current)?.parent : null);
   $('#fParent').innerHTML = locationOptions(defParent ?? null, replace?.id);
-  $$('input[name=mode]').forEach((r) => { r.checked = r.value === ((replace || attachTo)?.importMode || 'original'); });
+  $$('input[name=mode]').forEach((r) => { r.checked = r.value === ((replace || attachTo)?.importMode === 'clean' ? 'clean' : 'original'); });
   $('#fScripts').checked = !!(replace || attachTo)?.allowScripts;
   $$('[data-pv]').forEach((x) => x.classList.toggle('on', x.dataset.pv === 'original'));
   // Link side
@@ -1802,6 +2228,9 @@ function openUpload({ parent, replace, attachTo, entries, kind, url, clip } = {}
   $('#lUrl').value = ''; $('#lDetect').innerHTML = ''; $('#lFields').hidden = true; $('#lPreview').hidden = true; $('#lPh').hidden = false;
   ['#lTitle', '#lDesc', '#lNotes', '#lByline'].forEach((s) => { $(s).value = ''; });
   TP.l.set([]);
+  // New page side
+  $('#nParent').innerHTML = locationOptions(defParent ?? null);
+  $('#nTitle').value = ''; TP.n.set([]); renderTemplates();
   $('#upFoot span').innerHTML = S.backend.kind === 'demo' ? 'Demo mode: saved in this tab only'
     : `Saved as one commit to <code>${esc(S.backend.branch)}</code> in <code>${esc(S.backend.label)}</code>`;
   setKind(fixed ? 'html' : (kind || 'html'));
@@ -1818,6 +2247,7 @@ function openUpload({ parent, replace, attachTo, entries, kind, url, clip } = {}
     onLinkInput();
     if (clip?.image && U.link && !U.link.thumb) { U.link.thumb = clip.image; updateLinkPreview(); }
   } else if (U.kind === 'link') setTimeout(() => $('#lUrl').focus(), 30);
+  else if (U.kind === 'new') setTimeout(() => $('#nTitle').focus(), 30);
 }
 
 /* ---------- bookmarklet ("Save to Resource Hub" in the bookmarks bar) ---------- */
@@ -1853,11 +2283,58 @@ function setKind(k) {
   U.kind = k;
   $$('#kindSwitch .kind').forEach((b) => b.classList.toggle('on', b.dataset.kind === k));
   $('#linkForm').hidden = k !== 'link'; $('#linkPv').hidden = k !== 'link';
-  $('#htmlForm').hidden = k === 'link'; $('#htmlPv').hidden = k === 'link';
-  $('#doUpload').textContent = k === 'link' ? 'Add link' : U.replace || U.attachTo ? 'Save' : 'Upload';
-  $('#doUpload').disabled = k === 'link' ? !U.link : !U.res || U.res.size > MAX_SIZE;
+  $('#htmlForm').hidden = k !== 'html'; $('#htmlPv').hidden = k !== 'html';
+  $('#newForm').hidden = k !== 'new'; $('#newPv').hidden = k !== 'new';
+  $('#doUpload').textContent = k === 'link' ? 'Add link' : k === 'new' ? 'Create page' : U.replace || U.attachTo ? 'Save' : 'Upload';
+  $('#doUpload').disabled = k === 'link' ? !U.link : k === 'new' ? false : !U.res || U.res.size > MAX_SIZE;
+  if (k === 'new') showTemplate();
 }
-$$('#kindSwitch .kind').forEach((b) => { b.onclick = () => { setKind(b.dataset.kind); if (b.dataset.kind === 'link') $('#lUrl').focus(); }; });
+$$('#kindSwitch .kind').forEach((b) => { b.onclick = () => { setKind(b.dataset.kind); if (b.dataset.kind === 'link') $('#lUrl').focus(); if (b.dataset.kind === 'new') $('#nTitle').focus(); }; });
+
+/* ---------- New page (written in the hub) ---------- */
+// The page is created right away from a template and opens in the editor.
+function renderTemplates() {
+  const cur = TEMPLATES.some((t) => t.id === store.get(K.template)) ? store.get(K.template) : 'guide';
+  $('#nTemplates').innerHTML = TEMPLATES.map((t) => `<label class="choice"><input type="radio" name="tpl" value="${t.id}"${t.id === cur ? ' checked' : ''}><span><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></span></label>`).join('');
+}
+/** The first version of a new page: the template with its table of contents filled in. */
+function templateHtml(tpl, title) {
+  const d = new DOMParser().parseFromString(newDocHtml(title, tpl.body()), 'text/html');
+  refreshTocs(d);
+  return serializeDoc(d) + '\n';
+}
+const chosenTemplate = () => TEMPLATES.find((t) => t.id === $('input[name=tpl]:checked')?.value) || TEMPLATES[0];
+function showTemplate() {
+  $('#nFrame').srcdoc = withBase(themedReader(templateHtml(chosenTemplate(), $('#nTitle').value.trim() || 'Untitled page')));
+}
+$('#nTemplates').addEventListener('change', showTemplate);
+async function createPage() {
+  const title = $('#nTitle').value.trim() || 'Untitled page';
+  const parent = $('#nParent').value || null;
+  const tags = TP.n.value;
+  const tpl = chosenTemplate();
+  store.set(K.template, tpl.id);
+  const html = templateHtml(tpl, title);
+  const now = new Date().toISOString();
+  const id = newId('p'); const file = `${PAGES_DIR}${id}.html`;
+  $('#doUpload').disabled = true;
+  try {
+    await save({
+      message: `Create "${title}"`,
+      files: [{ path: file, content: html }],
+      mutate: (d) => d.nodes.push({
+        id, type: 'page', title, parent, order: nextOrderIn(d.nodes, parent), file, sourceUrl: '', tags,
+        importMode: 'authored', allowScripts: false, size: byteLength(html), createdBy: S.me.login, createdAt: now, updatedAt: now,
+      }),
+      index: (idx) => { idx[id] = extractText(html).slice(0, MAX_TEXT); },
+    });
+    S.cache.set(`${file}@${now}`, Promise.resolve(html));
+    $('#uploadScrim').classList.remove('open');
+    S.flash = id;
+    toast('Page created. Type / on an empty line to add blocks.');
+    startEdit(byId(id));
+  } catch (e) { fail(e); } finally { $('#doUpload').disabled = false; }
+}
 
 /* ---------- HTML page upload ---------- */
 async function processEntries(entriesOrPromise) {
@@ -2102,6 +2579,7 @@ async function saveLink() {
 
 $('#doUpload').onclick = async () => {
   if (U.kind === 'link') { if (U.link) saveLink(); return; }
+  if (U.kind === 'new') { createPage(); return; }
   const res = U.res; if (!res) return;
   const mode = $('input[name=mode]:checked').value;
   const allowScripts = $('#fScripts').checked;
@@ -2270,6 +2748,7 @@ $('#signOut').onclick = () => { forgetToken(); S.backend = null; S.me = null; sh
 
 $('#uploadBtn').onclick = () => openUpload({});
 $('#sideUpload').onclick = () => openUpload({ parent: null });
+$('#newPage').onclick = () => openUpload({ parent: null, kind: 'new' });
 $('#newFolder').onclick = () => openEdit({ parent: null });
 
 $('#toggleSide').onclick = () => {
@@ -2291,10 +2770,14 @@ function applyTheme() {
   setDocTheme(document.documentElement);
   $$('#themeSwitch [data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === themeMode)));
   $('#sTheme').value = themeMode;
-  // Reader pages already on screen switch in place (not the page editor: its document is saved as is).
+  // Reader pages and pages written here switch in place. The page editor gets a helper style instead
+  // (removed when saving), so the saved file never carries the viewer's choice.
   $$('iframe').forEach((f) => {
-    if (f.closest('.frame-wrap.editing')) return;
-    try { const d = f.contentDocument; if (d?.querySelector('style[data-rh-reader]')) setDocTheme(d.documentElement); } catch { /* isolated frame */ }
+    try {
+      const d = f.contentDocument; if (!d) return;
+      if (f.closest('.frame-wrap.editing')) setEditorTheme(d);
+      else if (d.querySelector('style[data-rh-reader]') || isDoc(d)) setDocTheme(d.documentElement);
+    } catch { /* isolated frame */ }
   });
 }
 function setTheme(mode) {

@@ -44,7 +44,7 @@ Pages are stored **flat by id**. Moving or renaming a page only edits `manifest.
     { "id": "f_mktg", "type": "folder", "title": "Marketing Systems", "parent": null, "order": 0 },
     { "id": "p_8f3k2a", "type": "page", "title": "Matching Logic Overview", "parent": "f_mktg", "order": 1,
       "file": "pages/p_8f3k2a.html", "sourceUrl": "https://wiki.example.com/...",
-      "tags": ["data", "logic"], "importMode": "original", "allowScripts": false,
+      "tags": ["data", "logic"], "importMode": "original", "allowScripts": false,   // importMode: original | clean | authored
       "size": 1506314, "createdBy": "octocat", "updatedAt": "2026-12-01T05:38:38Z" }
   ]
 }
@@ -189,6 +189,23 @@ Home gets an **Up next** card (links that are *to watch/read* or *in progress*).
 * When a page is shown, quotes are located in the frame's whitespace-collapsed text (falling back to a whitespace-free
   match, then picking the occurrence whose context matches best) and wrapped in `<mark>` for display only, so the same
   highlights appear in Original and Reader view. Unmatched ones are listed as "not found in this view".
+
+## 6e. Pages written in the hub, implemented
+
+* Add resource → **New page** creates a page from a template and opens it in the editor. It is stored like any other page
+  (`pages/p_*.html`, one commit) with `importMode: "authored"`: a self-contained HTML file with `<body class="rh-doc">`
+  and the block stylesheet in `<style data-rh-doc>`. `restyleDoc()` swaps in the current stylesheet when the page is
+  shown or edited, like `restyleReader()` for clean articles. The title lives in the manifest (the hub shows it), not
+  in the file.
+* Blocks follow Confluence's: panels (`div.rh-panel[data-type=info|note|success|warning|error]`, icon drawn with a CSS
+  mask), expands (`details.rh-expand` + `.rh-expand-body`, native open/close, works without scripts in the sandbox),
+  cards (`table.rh-table.rh-card` with a heading in the first-row `th`), tables, columns (`div.rh-cols[data-layout=2-1|1-1|1-2|1-1-1]`
+  of `div.rh-col`, stacked below 760px), table of contents (`nav.rh-toc`, rebuilt from h1–h4), status
+  (`span.rh-status[data-color]`), button links (`a.rh-button`), dates (`time.rh-date`), code (`pre.rh-code`), dividers.
+* Plain HTML only, no block JSON model: the HTML tab, search index, highlights, version history and Download keep
+  working unchanged, and a written page can also be edited as source.
+* Light/Dark: dark colours apply under `body.rh-doc` (system setting, or `data-theme` added by `themedReader()` when
+  shown). The editor frame gets a stripped helper style instead, so the saved file never carries the viewer's choice.
 
 ## 7. Decisions (Dec 1, 2026)
 

@@ -81,6 +81,7 @@
     <a class="nav-item" data-nav="tags" href="#/tags"><svg class="i"><use href="#i-tag"/></svg>Tags</a>
     <div class="side-section" id="contentHeader"><span>Content</span>
       <span>
+        <button class="btn subtle icon" title="New page" id="newPage"><svg class="i"><use href="#i-file-plus"/></svg></button>
         <button class="btn subtle icon" title="New folder" id="newFolder"><svg class="i"><use href="#i-folder-plus"/></svg></button>
         <button class="btn subtle icon" title="Add resource" id="sideUpload"><svg class="i"><use href="#i-plus"/></svg></button>
       </span>
@@ -104,6 +105,7 @@
       <div class="kind-switch" id="kindSwitch">
         <button class="kind on" data-kind="html" type="button"><span class="thumb"><svg class="i"><use href="#i-file"/></svg></span><span><b>HTML page</b><small>Upload a saved copy (SingleFile, .zip or folder). Readable offline, even if the site changes.</small></span></button>
         <button class="kind" data-kind="link" type="button"><span class="thumb"><svg class="i"><use href="#i-link"/></svg></span><span><b>Link</b><small>Save just the URL. Best for videos, web apps, dashboards and live documents.</small></span></button>
+        <button class="kind" data-kind="new" type="button"><span class="thumb"><svg class="i"><use href="#i-file-plus"/></svg></span><span><b>New page</b><small>Write it here: headings, panels, tables, expandable sections, columns.</small></span></button>
       </div>
       <div class="upload-grid">
         <div id="linkForm" hidden>
@@ -121,6 +123,13 @@
             <div class="field"><label for="lTags">Tags</label><input type="text" id="lTags"></div>
             <div class="field"><label for="lNotes">My notes <span style="font-weight:400;color:var(--text-muted)">(optional, Markdown)</span></label><textarea id="lNotes" style="height:90px" placeholder="Why are you saving this? What should future-you remember?"></textarea></div>
           </div>
+        </div>
+        <div id="newForm" hidden>
+          <div class="field"><label for="nTitle">Title</label><input type="text" id="nTitle" placeholder="Untitled page" autocomplete="off"></div>
+          <div class="field"><label for="nParent">Location</label><select id="nParent"></select></div>
+          <div class="field"><label for="nTags">Tags</label><input type="text" id="nTags"></div>
+          <div class="field"><label>Start with</label><div id="nTemplates"></div></div>
+          <p class="new-hint">The page opens in the editor. Type <kbd>/</kbd> on an empty line to add panels, tables, expandable sections, columns, a table of contents, status labels and more.</p>
         </div>
         <div id="htmlForm">
           <input type="file" id="pickFiles" multiple accept=".html,.htm,.xhtml,.zip,image/*,.css,.js,.woff,.woff2,.ttf,.otf" hidden>
@@ -163,6 +172,10 @@
           <div class="ph" id="lPh">Paste a URL to see the preview</div>
           <div class="lp-preview compact" id="lPreview" hidden></div>
         </div>
+        <div class="preview" id="newPv" hidden>
+          <div class="bar"><span>Preview · the new page</span></div>
+          <iframe id="nFrame" sandbox="allow-same-origin" title="Preview of the new page"></iframe>
+        </div>
         <div class="preview" id="htmlPv">
           <div class="bar"><span id="pvLabel">Preview</span>
             <div class="seg" style="height:26px"><button class="on" data-pv="original" type="button">Original</button><button data-pv="reader" type="button">Reader</button></div></div>
@@ -178,6 +191,17 @@
     </footer>
   </div>
 </div>
+
+<!-- ========== PAGE EDITOR: Insert menu, emoji, image picker ========== -->
+<div class="ins-menu" id="insMenu" role="dialog" aria-label="Insert">
+  <input type="text" id="insQ" placeholder="Search: panel, table, expand…" autocomplete="off" aria-label="Search blocks">
+  <div class="ins-list" id="insList"></div>
+</div>
+<div class="emoji-pop" id="emojiPop" role="dialog" aria-label="Emoji">
+  <input type="text" id="emojiQ" placeholder="Search emoji" autocomplete="off" aria-label="Search emoji">
+  <div class="emoji-grid" id="emojiGrid"></div>
+</div>
+<input type="file" id="edImgPick" accept="image/*" multiple hidden>
 
 <!-- ========== EDIT DETAILS / NEW FOLDER MODAL ========== -->
 <div class="scrim" id="editScrim">
@@ -281,6 +305,25 @@
   <symbol id="i-unlink" viewBox="0 0 16 16"><path d="M9.6 4.3l.8-.8a2.6 2.6 0 0 1 3.7 3.7l-.8.8 M6.4 11.7l-.8.8a2.6 2.6 0 0 1-3.7-3.7l.8-.8 M2.5 2.5l11 11"/></symbol>
   <symbol id="i-clearfmt" viewBox="0 0 16 16"><path d="M2.5 3h7.5 M6.2 3v10 M10 9.5l3.5 3.5 M13.5 9.5 10 13"/></symbol>
   <symbol id="i-marker" viewBox="0 0 16 16"><path d="M9.8 2.2l4 4-6.3 6.3H3.5v-4z M2 14.5h7"/></symbol>
+  <symbol id="i-file-plus" viewBox="0 0 16 16"><path d="M8.5 14.2H4V1.8h5l3 3v3.7 M9 1.8v3h3 M12.5 10.5v4 M10.5 12.5h4"/></symbol>
+  <symbol id="i-code" viewBox="0 0 16 16"><path d="M5.5 4.5L2 8l3.5 3.5 M10.5 4.5L14 8l-3.5 3.5 M9.2 3L6.8 13"/></symbol>
+  <symbol id="i-emoji" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M5.6 9.6c.6.9 1.4 1.4 2.4 1.4s1.8-.5 2.4-1.4 M6 6.3v.5 M10 6.3v.5"/></symbol>
+  <symbol id="i-table" viewBox="0 0 16 16"><path d="M2.5 3h11v10h-11z M2.5 6.5h11 M2.5 9.8h11 M6.2 3v10 M9.8 3v10"/></symbol>
+  <symbol id="i-card" viewBox="0 0 16 16"><path d="M2.5 3h11v10h-11z M2.5 6.5h11 M4.5 4.8h4 M4.5 9h7 M4.5 11h5"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 16 16"><path d="M2.5 3h11v10h-11z M6.5 6l2 2-2 2"/></symbol>
+  <symbol id="i-toc" viewBox="0 0 16 16"><path d="M2.5 4h1 M5.5 4h8 M4.5 8h1 M7.5 8h6 M4.5 12h1 M7.5 12h6"/></symbol>
+  <symbol id="i-divider" viewBox="0 0 16 16"><path d="M2 8h12 M4 4.5h8 M4 11.5h8" stroke-dasharray="0"/></symbol>
+  <symbol id="i-status" viewBox="0 0 16 16"><rect x="1.5" y="5" width="13" height="6" rx="2"/><path d="M4.5 8h7"/></symbol>
+  <symbol id="i-button" viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="7" rx="3.5"/><path d="M5.5 8h5"/></symbol>
+  <symbol id="i-date" viewBox="0 0 16 16"><path d="M2.5 3.5h11v10h-11z M2.5 6.5h11 M5.5 2v3 M10.5 2v3"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 16 16"><path d="M3 4v8 M6 5h7 M6 8h7 M6 11h5"/></symbol>
+  <symbol id="i-row-above" viewBox="0 0 16 16"><path d="M2.5 8h11v5.5h-11z M8 1.5v4.5 M5.8 3.8h4.4"/></symbol>
+  <symbol id="i-row-below" viewBox="0 0 16 16"><path d="M2.5 2.5h11V8h-11z M8 10v4.5 M5.8 12.2h4.4"/></symbol>
+  <symbol id="i-col-left" viewBox="0 0 16 16"><path d="M8 2.5h5.5v11H8z M1.5 8H6 M3.8 5.8v4.4"/></symbol>
+  <symbol id="i-col-right" viewBox="0 0 16 16"><path d="M2.5 2.5H8v11H2.5z M10 8h4.5 M12.2 5.8v4.4"/></symbol>
+  <symbol id="i-row-del" viewBox="0 0 16 16"><path d="M2.5 5h11v6h-11z M6 8h4"/></symbol>
+  <symbol id="i-col-del" viewBox="0 0 16 16"><path d="M5 2.5h6v11H5z M6.5 8h3"/></symbol>
+  <symbol id="i-head-row" viewBox="0 0 16 16"><path d="M2.5 3h11v10h-11z M2.5 6.5h11 M4.5 4.8h7" /></symbol>
   <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></symbol>
   <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 1 1 6.4 2.5a4.6 4.6 0 0 0 7.1 7.1z"/></symbol>
   <symbol id="i-monitor" viewBox="0 0 16 16"><path d="M2 3h12v8H2z M6 14h4 M8 11v3"/></symbol>

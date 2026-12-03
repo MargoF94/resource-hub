@@ -527,3 +527,43 @@ a.tag:hover{background:var(--bg-selected);color:var(--brand)}
 .hl-acts{display:flex;flex-direction:column;gap:2px}
 .hl[data-c=green]{border-left-color:#34c759}.hl[data-c=blue]{border-left-color:#409cff}.hl[data-c=pink]{border-left-color:#ff5ca8}
 .hl .hl-note{display:block;margin-top:4px;font-size:13px;color:var(--text-subtle)}
+
+/* ---- New page, Insert menu, block toolbar, emoji (page editor) ---- */
+.kind-switch{grid-template-columns:repeat(3,1fr)}
+@media (max-width:760px){.kind-switch{grid-template-columns:1fr}}
+.field label.choice{display:flex;font-size:13.5px;font-weight:400;color:var(--text);margin-bottom:8px}
+.field label.choice small{display:block;font-size:12px;line-height:1.4;margin-top:1px}
+#nTemplates .choice{margin-bottom:6px}
+.new-hint{font-size:12.5px;color:var(--text-muted);margin:4px 0 0}
+.new-hint kbd,.frame-note kbd{font:11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:var(--bg)}
+.editbar .ins-btn{font-weight:500;color:var(--brand)}
+.ins-menu,.emoji-pop{position:fixed;z-index:70;display:none;flex-direction:column;background:var(--bg);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+.ins-menu{width:310px;max-height:min(440px,72vh)}
+.emoji-pop{width:322px}
+.ins-menu.open,.emoji-pop.open{display:flex}
+.ins-menu input,.emoji-pop input{margin:8px;height:32px;border:1px solid var(--border-strong);border-radius:4px;padding:0 10px;background:var(--bg);color:var(--text);font:inherit;flex:none}
+.ins-menu input:focus,.emoji-pop input:focus{outline:2px solid var(--brand);border-color:transparent}
+.ins-list{overflow:auto;padding:0 0 6px}
+.ins-group{padding:8px 14px 3px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted)}
+.ins-item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:5px 14px;text-align:left;cursor:pointer;color:var(--text);font:inherit}
+.ins-item.on{background:var(--bg-hover);box-shadow:inset 2px 0 0 var(--brand)}
+.ins-item b{display:block;font-weight:500}
+.ins-item small{display:block;color:var(--text-muted);font-size:12px;line-height:1.3}
+.ins-ic{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text-subtle)}
+.ins-h{font-size:12px;font-weight:700;letter-spacing:-.02em}
+.ins-empty{padding:12px 14px;color:var(--text-muted)}
+svg.pi{width:16px;height:16px;flex:none}
+.pi-info{fill:#1d7afc}.pi-note{fill:#8270db}.pi-success{fill:#22a06b}.pi-warning{fill:#e56910}.pi-error{fill:#e2483d}
+.emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:0 8px 8px;max-height:272px;overflow:auto}
+.emoji-grid button{height:34px;border:0;border-radius:4px;background:none;font-size:20px;line-height:1;cursor:pointer;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.emoji-grid button:hover{background:var(--bg-hover)}
+.emoji-grid .ins-group,.emoji-grid .ins-empty{grid-column:1/-1;padding-left:2px;padding-right:2px}
+.block-bar{position:absolute;z-index:4;display:flex;align-items:center;gap:1px;padding:3px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;box-shadow:var(--shadow);white-space:nowrap}
+.block-bar button{height:28px;min-width:28px;padding:0 7px;border:0;border-radius:4px;background:none;color:var(--text-subtle);display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;font:inherit;font-size:12.5px}
+.block-bar button:hover{background:var(--bg-hover);color:var(--text)}
+.block-bar button[aria-pressed="true"]{background:var(--bg-selected);color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.block-bar button[data-bb="delete"]:hover{color:var(--danger)}
+.block-bar .sep{width:1px;height:18px;background:var(--border);margin:0 3px}
+.block-bar .lbl{color:var(--text-muted);font-size:12px;padding:0 6px 0 5px}
+.block-bar .dot{width:14px;height:14px;border-radius:50%}
+.st-grey{background:#8590a2}.st-blue{background:#1d7afc}.st-green{background:#22a06b}.st-yellow{background:#e2b203}.st-red{background:#e2483d}.st-purple{background:#8270db}

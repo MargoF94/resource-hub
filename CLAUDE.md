@@ -32,7 +32,8 @@ Resource Hub: a static, single-user, Confluence-style library for saved web page
 | `assets/js/reader.js` | `toReaderAsync()`: Reader view and "Clean article only" uploads. Lays the page out in an invisible sandboxed frame (no scripts) and rebuilds the article from what is shown, so headings/bold/code/panels drawn with CSS survive (falls back to `toReader()`) |
 | `assets/js/highlights.js` | Highlights: `textIndex`/`describe`/`locate` (text-quote anchoring with prefix/suffix context), `wrap`/`unwrap` `<mark data-rh-hl>` in the shown frame, `applyAll`. UI and saving in main.js (`mountHighlights`, `changeHighlights`, `renderHighlightList`) |
 | `assets/js/tagpicker.js` | `TagPicker`: searchable multi-select used for every tag field (`TP.f/l/e` in main.js) and the Tags view filter |
-| `assets/js/editor.js` | Page editor helpers: `serializeDoc`, `foldData`/`unfoldData` for the HTML tab, `normalizeLinkUrl`, `Picker` (Remove blocks). UI and saving are in `main.js` (`startEdit`, `renderEditor`, `saveEdit`) |
+| `assets/js/editor.js` | Page editor helpers: `serializeDoc`, `foldData`/`unfoldData` for the HTML tab, `normalizeLinkUrl`, `Picker` (Remove blocks, and the editor's own undo stack: `record(op)`, `removeEl`). UI and saving are in `main.js` (`startEdit`, `renderEditor`, `saveEdit`) |
+| `assets/js/compose.js` | Pages written in the hub (`importMode: 'authored'`): `DOC_CSS` (kept in `<style data-rh-doc>`, swapped by `restyleDoc()`), `newDocHtml`, `TEMPLATES`, block HTML (`BLOCK`, `INLINE`), DOM operations returning `{undo, redo}` (`insertBlock`, `insertInline`, `toggleCode`, `changeTable`, `setLayout`, `unwrapCols`, `attrOp`, `snapshotOp`, `moveOp`), `activeBlock`, `prepareEditing`/`prepareSave`, `refreshTocs`, `EMOJI`. UI (Insert menu, `/`, block toolbar, emoji, images) is in main.js after `saveEdit` |
 | `assets/js/links.js` | URL detection (YouTube / Vimeo / Loom), oEmbed, embeds, timestamps, link kinds and status |
 | `assets/js/markdown.js` | Small, escaping Markdown renderer for notes |
 | `assets/js/util.js` | `$`, `$$`, `esc`, `ic`, ids, formatters, `store` (localStorage) / `session` |
@@ -57,13 +58,23 @@ A change is `{ path, content }` (text), `{ path, base64 }` (binary, e.g. thumbna
 - While the page editor is open, `render()` must not rebuild `#content` (it would drop unsaved edits); it checks `S.edit`.
   Leaving the page asks first (`leaveEdit()`), also on reload (`beforeunload`).
 - Editor helper nodes injected into the edited page carry `data-rh-editor` and are stripped by `serializeDoc()`.
+  `prepareEditing()` opens every `<details>` (closed ones get `data-rh-closed`) and adds empty paragraphs after blocks so
+  there is always a place to type; `prepareSave()` undoes both (and the `data-rh-active` outline) around `serializeDoc()`
+  in `currentEditHtml()`, and refreshes tables of contents. Keep that pairing when adding editor-only state.
+- Block inserts change the DOM directly (`execCommand('insertHTML')` drops or rewrites classed elements) and record an
+  `{undo, redo}` op on `S.edit.picker`. Undo/redo: `undoStep()`/`redoStep()` try the most recent kind first and fall back to
+  the Picker's steps when the browser has nothing left (`historyUndo` input event).
+- Pages written in the hub: `body.rh-doc`, no title in the file (the hub shows it), `importMode: 'authored'`, no
+  Original/Reader switch. Block CSS uses `rh-` classes so a panel inserted into an uploaded page works there too (the
+  stylesheet is added on first insert; dark colours apply only inside `body.rh-doc`).
 - Reader conversion: use `toReaderAsync()` (reader.js), not `toReader()`, for anything the user sees. Clean articles store
   the converted HTML only, so a conversion fix reaches an old clean article only when it is re-uploaded (Replace).
 - Theme: `data-theme="light|dark"` on `<html>` overrides the system setting; no attribute = System. The choice is `rh.theme`
   in localStorage, applied by an inline script in `index.html` before first paint, then by `applyTheme()` in main.js.
   Dark colours must be defined for both `@media (prefers-color-scheme: dark) :root:not([data-theme=light])` and
-  `:root[data-theme=dark]`. Reader documents get the attribute through `themedReader()` (`READER_DARK` in importer.js);
-  never inject it into the editor frame or a saved file.
+  `:root[data-theme=dark]`. Reader documents and pages written here get the attribute through `themedReader()`
+  (`READER_DARK` in importer.js); never inject it into the editor frame or a saved file. The editor frame of a written
+  page gets a `data-rh-editor` style from `docThemeCss()` instead (`setEditorTheme()`), which is stripped on save.
 - Commit messages: imperative summary line, short body explaining why.
 
 ## Deploying
@@ -95,7 +106,17 @@ Highlights (Dec 3, 2026): select text in a page or a link's saved copy → `#hlB
 on their first highlight (links already have one; there they also show in the Highlights section and the search index).
 The page file is never changed; marks exist only in the displayed frame and are re-anchored by text, so they work in
 Original and Reader view. Not available in Original view of pages with scripts allowed (isolated frame).
-Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable).
+Write pages (Dec 3, 2026): Add resource → **New page** (also sidebar page icon, node menu "New page inside…") creates
+`pages/p_*.html` from a template (`TEMPLATES`: blank, guide, meeting; last choice in `rh.template`) and opens the editor.
+Editor: **Insert** menu and `/` on an empty line (search ranks label matches first; Esc keeps the typed `/text`), block
+toolbar above the block holding the caret (`updateBlockBar`), inline code, emoji picker (recents in `rh.emoji`), images
+embedded as data URIs (downscaled with `shrinkImage(file, PAGE_IMG_MAX)`), Tab between table cells (adds a row at the end),
+Enter in an expand or card title moves to its body, Enter on an empty last line leaves a panel/expand/quote.
+The table of contents is read-only in the editor (`beforeinput` guard) and rebuilt from h1–h4 on insert and save;
+ids it creates start with `h-` and follow the heading text. Expands save collapsed unless set to "Starts open".
+Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable); converting an uploaded
+Confluence page into an editable written page (panels/expands/layouts → rh- blocks); Markdown-style autoformat (`## `).
+
 
 Designed in `design/architecture.md` but **not implemented** (candidates for next work):
 - MiniSearch for ranked full-text search (currently plain substring matching in `doSearch()` in `main.js`).
