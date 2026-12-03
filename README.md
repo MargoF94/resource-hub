@@ -6,6 +6,7 @@ and read with a personal access token. There's no server.
 
 - Upload a **SingleFile** `.html`, a **.zip**, or an **`.html` + `_files` folder**. Local images, CSS and fonts are inlined into one self-contained file.
 - **Original** view (exactly as saved) or **Reader** view (article only, site menus removed, easy-to-read typography that follows your light/dark setting). Headings, bold, code and note/warning panels are kept even when a site draws them only with CSS. "Clean article only" uploads use the same conversion.
+- **Highlight** text while reading: select it, pick a colour, optionally add a note. Highlights show in Original and Reader view, are listed under Details → Highlights, and never change the saved page file.
 - **Edit** saved pages in place: fix text, add headings, lists, links and highlights, delete clutter (menus, ads, banners) with **Remove blocks**, or edit the **HTML** source. Each save is a new version.
 - Folder tree: drag an item onto the top or bottom edge of another to reorder, onto the middle to move it inside. Star, recent, and full-text search.
 - **Tags**: pick them from a searchable drop-down (choose several, or type a new one). Click any tag, or open **Tags** in the sidebar, to see everything with that tag; combine tags with *Match all* / *Match any*. **Edit tags** on that page renames, merges or deletes a tag on every resource that has it. In the search box, matching tags are listed first, and `#name` searches tags only.
@@ -67,6 +68,7 @@ resource-hub-content/   (private)
   pages/p_xxxxxx.html   one self-contained HTML file per page
   pages/l_xxxxxx.json   details and notes of a link (+ optional l_xxxxxx.html saved copy)
   pages/l_xxxxxx.thumb.webp   custom thumbnail of a link (optional; .jpg/.png/.gif also possible)
+  pages/p_xxxxxx.json   highlights (and notes) of a page, created with its first highlight
 ```
 Moving or renaming only changes `manifest.json`, so page files keep stable names.
 
@@ -84,6 +86,7 @@ assets/js/main.js       state, routing, views, actions
 assets/js/github.js     GitHub REST API client (atomic commits through the Git Data API)
 assets/js/importer.js   file/zip/folder import, asset inlining, Reader extraction and Reader stylesheet
 assets/js/editor.js     page editor helpers (serialize, HTML-view folding, Remove blocks picker)
+assets/js/highlights.js text-quote anchoring and <mark> wrapping for highlights
 assets/js/links.js      link detection, oEmbed lookups, embeds, timestamps
 assets/js/markdown.js   small safe Markdown renderer for notes
 assets/js/demo.js       in-memory demo backend

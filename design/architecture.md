@@ -181,6 +181,15 @@ Home gets an **Up next** card (links that are *to watch/read* or *in progress*).
 * Clean articles carry the Reader stylesheet inside the file. `restyleReader()` swaps in the current stylesheet when one is
   shown or opened in the editor, so style updates reach pages uploaded earlier.
 
+## 6d. Highlights, implemented
+
+* Selecting text in a page (or a link's saved copy) shows a small toolbar: four colours and an optional note.
+* A highlight is stored as a text quote with 32 characters of context on each side, in the resource's details JSON
+  (`pages/<id>.json` for pages, created with the first highlight). Nothing is written into the page HTML.
+* When a page is shown, quotes are located in the frame's whitespace-collapsed text (falling back to a whitespace-free
+  match, then picking the occurrence whose context matches best) and wrapped in `<mark>` for display only, so the same
+  highlights appear in Original and Reader view. Unmatched ones are listed as "not found in this view".
+
 ## 7. Decisions (Dec 1, 2026)
 
 1. **Single user.** A pasted fine-grained PAT is enough. It's kept in `localStorage` when "Remember" is ticked. No OAuth and no viewer role.

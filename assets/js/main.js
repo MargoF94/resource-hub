@@ -7,6 +7,7 @@ import { KINDS, STATUS_KEYS, kindOf, statusText, colorsFor, detectLink, titleFro
 import { renderMarkdown } from './markdown.js';
 import { toReaderAsync } from './reader.js';
 import { TagPicker } from './tagpicker.js';
+import { textIndex, describe, toRange, wrap, unwrap, decorate, applyAll } from './highlights.js';
 import { serializeDoc, foldData, unfoldData, normalizeLinkUrl, Picker } from './editor.js';
 
 const K = { config: 'rh.config', token: 'rh.token', starred: 'rh.starred', recent: 'rh.recent', expanded: 'rh.expanded', prefs: 'rh.prefs', opens: 'rh.opens', side: 'rh.sideWidth', theme: 'rh.theme' };
@@ -271,6 +272,7 @@ function start(manifest) {
 /* ================================================================== */
 function route() {
   if (!S.backend) return;
+  closeHlBar();
   let hash = location.hash.replace(/^#\/?/, '');
   let clip = null;
   if (/^add([?&]|$)/.test(hash)) {   // sent by the bookmarklet: #/add?url=…&title=…
@@ -649,6 +651,7 @@ function renderPage() {
         <button class="btn subtle icon hide-mobile" data-act="download" title="Download HTML">${ic('download')}</button>
         ${S.version ? '' : `<button class="btn subtle" data-act="editpage" title="Edit this page">${ic('pencil')}Edit</button>`}
         <button class="btn subtle hide-mobile" data-act="replace">${ic('replace')}Replace</button>
+        <button class="btn subtle icon hide-mobile" data-act="hlpanel" title="Highlights" aria-label="Highlights">${ic('marker')}</button>
         <button class="btn subtle icon" data-act="details" title="Details and history">${ic('info')}</button>
         <button class="btn subtle icon" data-more="${esc(n.id)}" title="More actions">${ic('more')}</button>
       </div></div>
@@ -692,7 +695,7 @@ async function loadFrame() {
     try { setBusy(1); doc = themedReader(await S.cache.get(key)); } finally { setBusy(-1); }
     if (seq !== frameSeq || !document.contains(f)) return;
   } else doc = withBase(html);
-  f.onload = () => { fitFrame(f); wireAnchors(f); setTimeout(() => fitFrame(f), 700); };
+  f.onload = () => { fitFrame(f); wireAnchors(f); mountHighlights(f, n); setTimeout(() => fitFrame(f), 700); };
   f.srcdoc = doc;
 }
 // `shrink` measures from the minimum height so the frame can also get shorter (after edits).
@@ -720,6 +723,167 @@ function wireAnchors(f) {
   });
 }
 addEventListener('resize', () => { const f = $('#pageFrame'); if (f) fitFrame(f); });
+
+/* ---------- highlights: select text in a page → colour and note (stored beside the page, not in it) ---------- */
+// Pages keep them in pages/<id>.json (node.data, created on the first highlight); links use their details file,
+// where they also show in the "Highlights" section. Marks are added to the displayed frame only.
+const HL = { f: null, n: null, doc: null, range: null, active: null, missing: [], color: 'yellow' };
+const hlId = (h, i) => h.id || `legacy-${i}`;
+function mountHighlights(f, n) {
+  Object.assign(HL, { f: null, n: null, doc: null, range: null, active: null, missing: [] });
+  if (S.version || (n.type === 'link' && S.linkTab !== 'copy')) return;
+  let doc; try { doc = f.contentDocument; } catch { return; }   // pages with scripts allowed run isolated
+  if (!doc?.body) return;
+  getDetails(byId(n.id) || n).catch(() => EMPTY_DETAILS()).then((d) => {
+    if (f.contentDocument !== doc || !document.contains(f)) return;
+    Object.assign(HL, { f, n, doc, range: null, active: null });
+    HL.missing = applyAll(doc, d.highlights || [], hlId);
+    doc.addEventListener('mouseup', () => setTimeout(hlFromSelection, 0));
+    doc.addEventListener('keyup', (e) => { if (e.shiftKey || e.key === 'Shift') hlFromSelection(); });
+    doc.addEventListener('touchend', () => setTimeout(hlFromSelection, 350));
+    doc.addEventListener('mousedown', (e) => { if (!e.target.closest?.('mark[data-rh-hl]')) closeHlBar(); });
+    doc.addEventListener('click', hlClick);
+    fitFrame(f);
+    if ($('#details').classList.contains('open') && S.detailsTab === 'highlights') renderDetails();
+  });
+}
+function hlFromSelection() {
+  const doc = HL.doc; if (!doc) return;
+  const sel = doc.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  if (!range.toString().trim()) return;
+  HL.range = range.cloneRange(); HL.active = null;
+  openHlBar(range.getBoundingClientRect(), null);
+}
+function hlClick(e) {
+  const m = e.target.closest?.('mark[data-rh-hl]');
+  if (!m || !HL.doc.getSelection().isCollapsed) return;
+  const id = m.getAttribute('data-rh-hl');
+  getDetails(byId(HL.n.id) || HL.n).then((d) => {
+    const h = (d.highlights || []).find((x, i) => hlId(x, i) === id) || {};
+    HL.active = id; HL.range = null;
+    openHlBar(m.getBoundingClientRect(), h);
+  });
+}
+function openHlBar(rect, h) {
+  const bar = $('#hlBar'); const fr = HL.f.getBoundingClientRect();
+  const editing = !!h;
+  bar.querySelectorAll('[data-hlc]').forEach((b) => b.setAttribute('aria-pressed', String(editing && (h.color || 'yellow') === b.dataset.hlc)));
+  $('#hlRemove').hidden = !editing;
+  $('#hlNoteBtn').textContent = editing && h.note ? 'Edit note' : 'Add note';
+  $('#hlNoteRow').hidden = true;
+  $('#hlNote').value = editing ? h.note || '' : '';
+  bar.hidden = false;
+  const w = bar.offsetWidth; const hgt = bar.offsetHeight;
+  const x = Math.min(innerWidth - w - 8, Math.max(8, fr.left + rect.left + rect.width / 2 - w / 2));
+  let y = fr.top + rect.top - hgt - 8;
+  if (y < 64) y = fr.top + rect.bottom + 8;
+  Object.assign(bar.style, { left: `${x}px`, top: `${y}px` });
+}
+function closeHlBar() { $('#hlBar').hidden = true; }
+
+let hlChain = Promise.resolve();
+/** Read, change and save a resource's highlights (one at a time, so quick edits don't overwrite each other). */
+function changeHighlights(nodeId, fn, message) {
+  const run = async () => {
+    const n = byId(nodeId); if (!n) return;
+    const d = structuredClone(await getDetails(n));
+    d.highlights = (d.highlights || []).map((h, i) => (h.id ? h : { ...h, id: hlId(h, i) }));
+    fn(d.highlights);
+    if (n.type === 'link') await saveDetails(n, d, message);
+    else {
+      const file = n.data || `${PAGES_DIR}${n.id}.json`;
+      await save({
+        message, files: [{ path: file, content: JSON.stringify(d, null, 2) + '\n' }],
+        mutate: (m) => { const x = m.nodes.find((y) => y.id === n.id); if (x && !x.data) x.data = file; },
+      });
+      S.details.set(n.id, Promise.resolve(d));
+    }
+    if ($('#details').classList.contains('open') && S.detailsTab === 'highlights') renderDetails();
+  };
+  const p = hlChain.then(run);
+  hlChain = p.catch(() => {});
+  return p;
+}
+async function createHighlight(color, note) {
+  const { doc, range } = HL; const n = HL.n && byId(HL.n.id);
+  closeHlBar();
+  if (!doc || !range || !n) return;
+  const idx = textIndex(doc); const spot = describe(idx, range);
+  doc.getSelection().removeAllRanges(); HL.range = null;
+  if (!spot) return;
+  HL.color = color;
+  const h = { id: newId('h'), quote: spot.quote, prefix: spot.prefix, suffix: spot.suffix, color, note: note || '', at: new Date().toISOString() };
+  if (n.type === 'link') h.where = 'Saved copy';
+  wrap(doc, toRange(doc, idx, spot.start, spot.end), h, h.id);
+  try { await changeHighlights(n.id, (list) => { list.push(h); }, `Highlight in "${n.title}"`); }
+  catch (e) { unwrap(doc, h.id); fail(e); }
+}
+async function updateHighlight(id, patch) {
+  const n = HL.n && byId(HL.n.id); closeHlBar();
+  if (!n) return;
+  let h;
+  try {
+    await changeHighlights(n.id, (list) => { const i = list.findIndex((x) => x.id === id); if (i >= 0) h = list[i] = { ...list[i], ...patch }; },
+      'note' in patch ? `Note on a highlight in "${n.title}"` : `Change highlight colour in "${n.title}"`);
+    if (h && HL.doc) HL.doc.querySelectorAll(`mark[data-rh-hl="${id}"]`).forEach((m) => decorate(m, h));
+  } catch (e) { fail(e); }
+}
+async function removeHighlight(id) {
+  const n = byId(S.current); closeHlBar();
+  if (!n) return;
+  try {
+    await changeHighlights(n.id, (list) => { const i = list.findIndex((x) => x.id === id); if (i >= 0) list.splice(i, 1); }, `Remove highlight in "${n.title}"`);
+    if (HL.doc && HL.n?.id === n.id) unwrap(HL.doc, id);
+  } catch (e) { fail(e); }
+}
+function showHighlight(id) {
+  const marks = HL.doc ? [...HL.doc.querySelectorAll(`mark[data-rh-hl="${id}"]`)] : [];
+  if (!marks.length) return;
+  marks[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+  marks.forEach((m) => m.classList.add('rh-flash'));
+  setTimeout(() => marks.forEach((m) => m.classList.remove('rh-flash')), 1600);
+}
+// The toolbar: keep the page's selection when clicking it.
+$('#hlBar').addEventListener('mousedown', (e) => { if (!e.target.closest('textarea')) e.preventDefault(); });
+$('#hlBar').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-hlc]');
+  if (c) { if (HL.active) updateHighlight(HL.active, { color: c.dataset.hlc }); else createHighlight(c.dataset.hlc, $('#hlNote').value.trim()); return; }
+  const a = e.target.closest('[data-hla]')?.dataset.hla;
+  if (a === 'note') { $('#hlNoteRow').hidden = false; $('#hlNote').focus(); }
+  else if (a === 'savenote') { const note = $('#hlNote').value.trim(); if (HL.active) updateHighlight(HL.active, { note }); else createHighlight(HL.color, note); }
+  else if (a === 'remove' && HL.active) removeHighlight(HL.active);
+});
+$('#hlNote').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#hlBar [data-hla="savenote"]').click(); }
+  if (e.key === 'Escape') { e.stopPropagation(); closeHlBar(); }
+});
+$('#main').addEventListener('scroll', () => { if (!$('#hlBar').contains(document.activeElement)) closeHlBar(); }, { passive: true });
+addEventListener('resize', closeHlBar);
+$('#detailsBody').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-hlgo]'); if (go) { showHighlight(go.dataset.hlgo); return; }
+  const del = e.target.closest('[data-hldel]'); if (del && confirm('Remove this highlight?')) removeHighlight(del.dataset.hldel);
+});
+async function renderHighlightList(n, body) {
+  body.innerHTML = '<div class="loading">Loading highlights…</div>';
+  const d = await getDetails(n).catch(() => EMPTY_DETAILS());
+  if (S.current !== n.id || S.detailsTab !== 'highlights') return;
+  const list = d.highlights || [];
+  const viewing = HL.n?.id === n.id && HL.doc;
+  const isolated = n.type === 'page' && n.allowScripts && n.importMode !== 'clean' && S.mode !== 'reader';
+  const help = isolated ? 'This page runs its own scripts in an isolated frame, so highlighting works in Reader view only.'
+    : n.type === 'link' && !n.file ? 'Highlights added by hand show here. Attach a saved copy to highlight text in it.'
+      : n.type === 'link' && S.linkTab !== 'copy' ? 'Open the saved copy to highlight text in it.'
+        : 'Select text on the page to highlight it. Click a highlight to change its colour, add a note or remove it.';
+  body.innerHTML = `<div class="hl-help">${help}</div>` + (list.length ? list.map((h, i) => {
+    const id = hlId(h, i); const miss = viewing && HL.missing.includes(id);
+    return `<div class="hl-item" data-c="${esc(h.color || 'yellow')}"><span class="hl-dot" aria-hidden="true"></span>
+      <div class="hl-body"><q>${esc(h.quote)}</q>${h.note ? `<p>${esc(h.note)}</p>` : ''}<small>${esc(h.at ? fmtDate(h.at) : h.where || '')}${miss ? ' · not found in this view' : ''}</small></div>
+      <div class="hl-acts">${viewing && !miss ? `<button class="btn subtle icon" data-hlgo="${esc(id)}" title="Show on the page" aria-label="Show on the page">${ic('search')}</button>` : ''}
+        <button class="btn subtle icon" data-hldel="${esc(id)}" title="Remove highlight" aria-label="Remove highlight">${ic('trash')}</button></div></div>`;
+  }).join('') : '<div class="home-empty-row">No highlights yet.</div>');
+}
 
 /* ================================================================== */
 /* Page editor (Edit button on HTML pages)                             */
@@ -1172,7 +1336,7 @@ function typeSection(n, d, opts) {
         <div class="acts"><button class="btn subtle" data-act="cancel">Cancel</button><button class="btn primary" data-act="savehl">Add</button></div></div>` : '';
     const list = d.highlights || [];
     return `<div class="lp-sec"><h3>${ic('pencil')}Highlights${opts.preview ? '' : `<button class="btn subtle" data-act="addhl">${ic('plus')}Add highlight</button>`}</h3>${form}
-      ${list.length ? list.map((h, i) => `<div class="hl"><div>${esc(h.quote)}${h.where ? `<small>${esc(h.where)}</small>` : ''}</div>${opts.preview ? '' : `<button class="del" data-del="highlights:${i}" title="Remove">${ic('x')}</button>`}</div>`).join('')
+      ${list.length ? list.map((h, i) => `<div class="hl" data-c="${esc(h.color || 'yellow')}"><div>${esc(h.quote)}${h.note ? `<em class="hl-note">${esc(h.note)}</em>` : ''}${h.where ? `<small>${esc(h.where)}</small>` : ''}</div>${opts.preview ? '' : `<button class="del" data-del="highlights:${i}" title="Remove">${ic('x')}</button>`}</div>`).join('')
         : (form ? '' : '<div class="prompt">Paste quotes worth remembering.</div>')}</div>`;
   }
   if (n.kind === 'tool') {
@@ -1313,6 +1477,7 @@ $('#content').addEventListener('click', (e) => {
     folder: () => openEdit({ parent: null }),
     star: () => toggleStar(n.id),
     details: () => toggleDetails(),
+    hlpanel: () => { S.detailsTab = 'highlights'; $('#details').classList.add('open'); renderDetails(); },
     replace: () => openUpload({ replace: n }),
     download: () => downloadPage(n),
     editpage: () => startEdit(n),
@@ -1414,6 +1579,7 @@ async function renderDetails() {
     $('#dEdit').onclick = () => openEdit({ node: n });
     return;
   }
+  if (S.detailsTab === 'highlights') { renderHighlightList(n, body); return; }
   body.innerHTML = '<div class="loading">Loading history…</div>';
   try {
     const list = await S.backend.history(historyFile);
@@ -2079,7 +2245,7 @@ $$('.scrim').forEach((s) => s.addEventListener('mousedown', (e) => { if (e.targe
 document.addEventListener('keydown', (e) => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if (e.key === '/' && !typing && !$('.scrim.open') && S.backend) { e.preventDefault(); q.focus(); }
-  if (e.key === 'Escape') { $$('.scrim.open').forEach((s) => s.classList.remove('open')); $('#menu').classList.remove('open'); }
+  if (e.key === 'Escape') { $$('.scrim.open').forEach((s) => s.classList.remove('open')); $('#menu').classList.remove('open'); closeHlBar(); }
 });
 
 $('#avatar').onclick = () => $('#settingsBtn').click();

@@ -30,6 +30,7 @@ Resource Hub: a static, single-user, Confluence-style library for saved web page
 | `assets/js/demo.js` | `DemoBackend`: same interface as `GitHubBackend`, in memory |
 | `assets/js/importer.js` | File / zip / folder import, inlines local assets as data URIs, charset decoding, Reader extraction + `READER_CSS`, `restyleReader()`, `tidyArticle()` (fixes wiki list markup that splits the bullet from its text), text extraction |
 | `assets/js/reader.js` | `toReaderAsync()`: Reader view and "Clean article only" uploads. Lays the page out in an invisible sandboxed frame (no scripts) and rebuilds the article from what is shown, so headings/bold/code/panels drawn with CSS survive (falls back to `toReader()`) |
+| `assets/js/highlights.js` | Highlights: `textIndex`/`describe`/`locate` (text-quote anchoring with prefix/suffix context), `wrap`/`unwrap` `<mark data-rh-hl>` in the shown frame, `applyAll`. UI and saving in main.js (`mountHighlights`, `changeHighlights`, `renderHighlightList`) |
 | `assets/js/tagpicker.js` | `TagPicker`: searchable multi-select used for every tag field (`TP.f/l/e` in main.js) and the Tags view filter |
 | `assets/js/editor.js` | Page editor helpers: `serializeDoc`, `foldData`/`unfoldData` for the HTML tab, `normalizeLinkUrl`, `Picker` (Remove blocks). UI and saving are in `main.js` (`startEdit`, `renderEditor`, `saveEdit`) |
 | `assets/js/links.js` | URL detection (YouTube / Vimeo / Loom), oEmbed, embeds, timestamps, link kinds and status |
@@ -89,6 +90,11 @@ Tag chips everywhere are links made by `tagChips()`. Tags are stored per node as
 Search lists matching tags first; a query starting with `#` searches tags only.
 Tags view → "Edit tags": `renameTag()` (renaming to an existing tag, any capitals, merges after a confirm) and `deleteTag()`
 change every node's `tags` in one manifest commit; tags aren't in `search-index.json`, so nothing else changes.
+Highlights (Dec 3, 2026): select text in a page or a link's saved copy → `#hlBar` (colour, note). Stored as
+`{ id, quote, prefix, suffix, color, note, at }` in `highlights` of the details JSON: pages get `node.data = pages/<id>.json`
+on their first highlight (links already have one; there they also show in the Highlights section and the search index).
+The page file is never changed; marks exist only in the displayed frame and are re-anchored by text, so they work in
+Original and Reader view. Not available in Original view of pages with scripts allowed (isolated frame).
 Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable).
 
 Designed in `design/architecture.md` but **not implemented** (candidates for next work):
