@@ -67,6 +67,14 @@ A change is `{ path, content }` (text), `{ path, base64 }` (binary, e.g. thumbna
 - Pages written in the hub: `body.rh-doc`, no title in the file (the hub shows it), `importMode: 'authored'`, no
   Original/Reader switch. Block CSS uses `rh-` classes so a panel inserted into an uploaded page works there too (the
   stylesheet is added on first insert; dark colours apply only inside `body.rh-doc`).
+- Spaces (Work / Personal tabs, `S.space`, `rh.space` in localStorage): only top-level nodes carry `space: "personal"` (no value =
+  Work); everything inside follows its top-level ancestor (`spaceOf()`, memoized per `nodes` array, so change
+  `parent`/`space` only through `save()`). `save()` runs `settleSpaces()` on every draft: it removes `space` from nested nodes, keeps the
+  old space of a node moved to the top level, and puts new top-level nodes without one in the current space. Anything that
+  lists nodes must stay scoped: `items()`, `pages()`, `allTags()`, `siblings(parent, space)` (top level of one space) are;
+  `nodes()`, `allItems()`, `kids(null)` are not. Location selects are filled with `fillLocation()` and read with `placeOf()`
+  (folder, or top level of the space chosen in the switch next to the field). `render()` switches the tab when the open
+  page is in the other space.
 - Reader conversion: use `toReaderAsync()` (reader.js), not `toReader()`, for anything the user sees. Clean articles store
   the converted HTML only, so a conversion fix reaches an old clean article only when it is re-uploaded (Replace).
 - Theme: `data-theme="light|dark"` on `<html>` overrides the system setting; no attribute = System. The choice is `rh.theme`
@@ -114,6 +122,10 @@ embedded as data URIs (downscaled with `shrinkImage(file, PAGE_IMG_MAX)`), Tab b
 Enter in an expand or card title moves to its body, Enter on an empty last line leaves a panel/expand/quote.
 The table of contents is read-only in the editor (`beforeinput` guard) and rebuilt from h1–h4 on insert and save;
 ids it creates start with `h-` and follow the heading text. Expands save collapsed unless set to "Starts open".
+Work / Personal (Dec 11, 2026): two tabs under Content (`#spaceTabs`). Tree, home, Recent, Starred, Tags (incl. rename/delete),
+search, Up next and "related" only show the open tab; breadcrumbs start with its name. Move between tabs: node menu
+"Move to …" (`moveToSpace()`), drag onto a tab, or the switch next to Location (`[data-space-for]`) in the Add resource and
+Edit dialogs. A duplicate link in the other tab only gets a note (no title shown). Demo mode has two Personal folders.
 Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable); converting an uploaded
 Confluence page into an editable written page (panels/expands/layouts → rh- blocks); Markdown-style autoformat (`## `).
 

@@ -42,6 +42,7 @@ Pages are stored **flat by id**. Moving or renaming a page only edits `manifest.
   "version": 1,
   "nodes": [
     { "id": "f_mktg", "type": "folder", "title": "Marketing Systems", "parent": null, "order": 0 },
+    { "id": "f_home", "type": "folder", "title": "Home & Hobbies", "parent": null, "order": 1, "space": "personal" },   // only on top-level nodes; none = Work
     { "id": "p_8f3k2a", "type": "page", "title": "Matching Logic Overview", "parent": "f_mktg", "order": 1,
       "file": "pages/p_8f3k2a.html", "sourceUrl": "https://wiki.example.com/...",
       "tags": ["data", "logic"], "importMode": "original", "allowScripts": false,   // importMode: original | clean | authored
@@ -206,6 +207,16 @@ Home gets an **Up next** card (links that are *to watch/read* or *in progress*).
   working unchanged, and a written page can also be edited as source.
 * Light/Dark: dark colours apply under `body.rh-doc` (system setting, or `data-theme` added by `themedReader()` when
   shown). The editor frame gets a stripped helper style instead, so the saved file never carries the viewer's choice.
+
+## 6f. Work / Personal spaces, implemented
+
+* The sidebar has two tabs under *Content*. Only one space is shown at a time, everywhere (tree, home, lists, tags, search,
+  location pickers), so personal resources don't appear while working and vice versa.
+* Stored as `space: "personal"` on top-level nodes only; no value means Work, so existing content is Work without a
+  migration. Everything inside a top-level node follows it, so moving a folder moves its whole subtree, and a move to the
+  other space is one manifest change (`parent: null`, `space`, `order`). Files and the search index don't change.
+* Both spaces share one content repo, manifest, search index and token: this is about what is shown, not access control.
+  Anyone with the token (or the repo) can read both.
 
 ## 7. Decisions (Dec 1, 2026)
 

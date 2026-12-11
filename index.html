@@ -86,6 +86,10 @@
         <button class="btn subtle icon" title="Add resource" id="sideUpload"><svg class="i"><use href="#i-plus"/></svg></button>
       </span>
     </div>
+    <div class="space-tabs" id="spaceTabs" role="group" aria-label="Space">
+      <button type="button" data-space="work" aria-pressed="true" title="Work resources. Drop an item here to move it to Work."><svg class="i"><use href="#i-briefcase"/></svg>Work</button>
+      <button type="button" data-space="personal" aria-pressed="false" title="Personal resources. Drop an item here to move it to Personal."><svg class="i"><use href="#i-user"/></svg>Personal</button>
+    </div>
     <ul class="tree" id="tree"></ul>
   </nav>
   <div class="side-resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-controls="sidebar" aria-label="Resize sidebar" tabindex="0" title="Drag to resize. Double-click to reset."></div>
@@ -119,14 +123,14 @@
             </div>
             <div class="field"><label for="lByline">Author / channel</label><input type="text" id="lByline" placeholder="optional"></div>
             <div class="field"><label for="lDesc">Description</label><textarea id="lDesc" placeholder="What is this resource about?"></textarea><div class="hint" id="lDescHint"></div></div>
-            <div class="field"><label for="lParent">Location</label><select id="lParent"></select></div>
+            <div class="field"><div class="loc-head"><label for="lParent">Location</label><span class="space-pick" role="group" aria-label="Space" data-space-for="lParent"></span></div><select id="lParent"></select></div>
             <div class="field"><label for="lTags">Tags</label><input type="text" id="lTags"></div>
             <div class="field"><label for="lNotes">My notes <span style="font-weight:400;color:var(--text-muted)">(optional, Markdown)</span></label><textarea id="lNotes" style="height:90px" placeholder="Why are you saving this? What should future-you remember?"></textarea></div>
           </div>
         </div>
         <div id="newForm" hidden>
           <div class="field"><label for="nTitle">Title</label><input type="text" id="nTitle" placeholder="Untitled page" autocomplete="off"></div>
-          <div class="field"><label for="nParent">Location</label><select id="nParent"></select></div>
+          <div class="field"><div class="loc-head"><label for="nParent">Location</label><span class="space-pick" role="group" aria-label="Space" data-space-for="nParent"></span></div><select id="nParent"></select></div>
           <div class="field"><label for="nTags">Tags</label><input type="text" id="nTags"></div>
           <div class="field"><label>Start with</label><div id="nTemplates"></div></div>
           <p class="new-hint">The page opens in the editor. Type <kbd>/</kbd> on an empty line to add panels, tables, expandable sections, columns, a table of contents, status labels and more.</p>
@@ -154,7 +158,7 @@
             <div id="dupAlert"></div>
             <div id="upMeta">
               <div class="field"><label for="fTitle">Title</label><input type="text" id="fTitle"></div>
-              <div class="field"><label for="fParent">Location</label><select id="fParent"></select></div>
+              <div class="field"><div class="loc-head"><label for="fParent">Location</label><span class="space-pick" role="group" aria-label="Space" data-space-for="fParent"></span></div><select id="fParent"></select></div>
               <div class="field"><label for="fTags">Tags</label><input type="text" id="fTags"></div>
               <div class="field"><label for="fSource">Source URL</label><input type="text" id="fSource" placeholder="https://…"></div>
             </div>
@@ -217,7 +221,7 @@
         </div>
         <div class="field"><label for="eDesc">Description</label><textarea id="eDesc"></textarea></div>
       </div>
-      <div class="field"><label for="eParent">Location</label><select id="eParent"></select></div>
+      <div class="field"><div class="loc-head"><label for="eParent">Location</label><span class="space-pick" role="group" aria-label="Space" data-space-for="eParent"></span></div><select id="eParent"></select></div>
       <div class="field" id="eTagsWrap"><label for="eTags2">Tags</label><input type="text" id="eTags2"></div>
       <div id="ePageOnly">
         <div class="field"><label for="eSource">Source URL</label><input type="text" id="eSource"></div>
@@ -327,6 +331,8 @@
   <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></symbol>
   <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 1 1 6.4 2.5a4.6 4.6 0 0 0 7.1 7.1z"/></symbol>
   <symbol id="i-monitor" viewBox="0 0 16 16"><path d="M2 3h12v8H2z M6 14h4 M8 11v3"/></symbol>
+  <symbol id="i-briefcase" viewBox="0 0 16 16"><path d="M2.5 5h11v8h-11z M5.75 5V3.25h4.5V5 M2.5 8.75h11"/></symbol>
+  <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.25" r="2.75"/><path d="M2.75 13.5c.55-2.6 2.6-4.25 5.25-4.25s4.7 1.65 5.25 4.25"/></symbol>
   <symbol id="i-tag" viewBox="0 0 16 16"><path d="M2.5 2.5h5.2l5.8 5.8-5.2 5.2-5.8-5.8z"/><circle cx="5.4" cy="5.4" r="1"/></symbol>
   <symbol id="i-image" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="5.6" cy="6.4" r="1.1"/><path d="M2.5 11.5l3.3-3.2 2.4 2.2 2-1.8 3.3 3"/></symbol>
   <symbol id="i-target" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3 M8 11.5v3 M1.5 8h3 M11.5 8h3"/></symbol>

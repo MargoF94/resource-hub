@@ -50,16 +50,20 @@ function seed() {
     folder('f_read', 'Articles & Reading', null, 2),
     page('p_prd', 'Writing Product Requirements That Get Read', 'f_read', 0, { tags: ['writing'], days: 6, kind: 'blog', site: 'Product Notes', accent: '#e2483d' }),
     page('p_contracts', 'A Practical Guide to Data Contracts', 'f_read', 1, { tags: ['data'], days: 13, kind: 'blog', site: 'Data Weekly', accent: '#1f845a' }),
+    // Personal tab: top-level nodes with space "personal"; everything inside them follows.
+    { ...folder('f_home', 'Home & Hobbies', null, 4), space: 'personal' },
+    page('p_bread', 'Sourdough for Beginners', 'f_home', 0, { tags: ['cooking'], days: 1, kind: 'blog', site: 'Weekend Kitchen', accent: '#c77d18',
+      body: `${P('A starter, flour, water and salt: that is all a good loaf needs, plus patience.')}<h2>Feed the starter</h2>${P(LOREM)}<blockquote>Bake by the dough, not by the clock.</blockquote><h2>Shape and proof</h2>${P(LOREM)}` }),
   ];
   const files = {};
   for (const n of nodes.filter((x) => x.type === 'page')) {
     const updated = new Date(n.updatedAt).toDateString();
     const html = n.kind === 'blog'
-      ? blogPage({ title: n.title, site: n.site, author: 'A. Writer', accent: n.accent, body:
+      ? blogPage({ title: n.title, site: n.site, author: 'A. Writer', accent: n.accent, body: n.body ||
         `${P('Most documents fail not because they are wrong, but because nobody finishes reading them.')}<h2>Start with the decision</h2>${P(LOREM)}<blockquote>If a reader stops after one screen, they should still know what you want from them.</blockquote><h2>Show, then tell</h2>${P(LOREM)}` })
       : wikiPage({ title: n.title, space: 'Demo Space', author: 'Demo User', updated, body:
         `<h2>Overview</h2>${P(LOREM)}<div class="panel">ℹ️ This is a saved wiki page. Switch to <b>Reader</b> to hide the wiki's own menus.</div><h2>Key terms</h2><table><tr><th>Term</th><th>Definition</th></tr><tr><td>Account</td><td>An organization with at least one user.</td></tr><tr><td>Parent</td><td>A container for related accounts.</td></tr></table><h2>Details</h2>${P(LOREM)}${P(LOREM)}` });
-    delete n.kind; delete n.site; delete n.accent;
+    delete n.kind; delete n.site; delete n.accent; delete n.body;
     n.size = new TextEncoder().encode(html).length;
     files[n.file] = html;
   }
@@ -89,6 +93,14 @@ function seed() {
     { description: 'Weekly marketing KPIs: leads, conversion by channel, campaign spend.',
       notes: '**Access:** request the "Marketing Viewer" role from the data team.',
       howto: ['Pick the week in the top-right date filter (weeks start Monday).', 'Set the Region filter before exporting.', 'Numbers refresh every day at 06:00 JST.'] });
+
+  nodes.push({ ...folder('f_travel', 'Travel', null, 5), space: 'personal' });
+  link('l_lisbon', 'Three Days in Lisbon', 'f_travel', 0,
+    { url: 'https://travel.example.com/guides/lisbon-three-days', domain: 'travel.example.com', kind: 'article', byline: 'City Walks', tags: ['travel'], days: 3 },
+    { description: 'A walking plan for Alfama, Belém and the riverside, with where to eat on each day.' });
+  link('l_journal', 'How to Keep a Journal You Actually Use', 'f_home', 1,
+    { url: 'https://habits.example.com/journal', domain: 'habits.example.com', kind: 'article', byline: 'Small Habits', status: 'doing', tags: ['writing', 'habits'], days: 1 },
+    { description: 'Five minutes, three prompts, and no blank pages.' });
 
   const manifest = { version: 1, nodes };
   files[MANIFEST] = JSON.stringify(manifest, null, 2);

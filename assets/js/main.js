@@ -11,7 +11,7 @@ import { textIndex, describe, toRange, wrap, unwrap, decorate, applyAll } from '
 import { serializeDoc, foldData, unfoldData, normalizeLinkUrl, Picker } from './editor.js';
 import { newDocHtml, TEMPLATES, restyleDoc, docThemeCss, EDITOR_CSS, isDoc, prepareEditing, prepareSave, insertBlock, insertInline, toggleCode, changeTable, caretInto, setLayout, unwrapCols, attrOp, snapshotOp, moveOp, activeBlock, selRange, isBlank, refreshTocs, BLOCK, INLINE, PANEL_TYPES, STATUS_COLORS, LAYOUTS, ICON_PATHS, EMOJI } from './compose.js';
 
-const K = { config: 'rh.config', token: 'rh.token', starred: 'rh.starred', recent: 'rh.recent', expanded: 'rh.expanded', prefs: 'rh.prefs', opens: 'rh.opens', side: 'rh.sideWidth', theme: 'rh.theme', template: 'rh.template', emoji: 'rh.emoji' };
+const K = { config: 'rh.config', token: 'rh.token', starred: 'rh.starred', recent: 'rh.recent', expanded: 'rh.expanded', prefs: 'rh.prefs', opens: 'rh.opens', side: 'rh.sideWidth', theme: 'rh.theme', template: 'rh.template', emoji: 'rh.emoji', space: 'rh.space' };
 const MAX_TEXT = 20000;          // characters of plain text kept per page in search-index.json
 const WARN_SIZE = 25 * 1048576;  // warn above 25 MB
 const MAX_SIZE = 95 * 1048576;   // GitHub blobs are limited to 100 MB
@@ -25,6 +25,7 @@ const S = {
   tagSel: [], tagAny: false, tagPicker: null,   // Tags view: chosen tags, match any instead of all
   tagEdit: false, tagBusy: false,               // Tags view: editing the tag list, a rename/delete is being saved
   edit: null,                    // page editor session, see startEdit()
+  space: store.get(K.space) === 'personal' ? 'personal' : 'work',   // the Work / Personal tab shown
   starred: new Set(store.get(K.starred, [])),
   recent: store.get(K.recent, []),
   expanded: new Set(store.get(K.expanded, [])),
@@ -55,10 +56,44 @@ function descendants(id) {
   const out = []; const walk = (p) => kids(p).forEach((k) => { out.push(k); walk(k.id); });
   walk(id); return out;
 }
-const pages = () => nodes().filter((n) => n.type === 'page');
-const items = () => nodes().filter(isItem);
+/* ---------- spaces: the Work and Personal tabs ---------- */
+// A top-level node says which space it is in (`space: "personal"`; no value = Work) and everything inside it
+// follows. Only the current space (S.space) is shown: tree, home, lists, tags, search and location pickers.
+const SPACES = { work: { name: 'Work', icon: 'briefcase' }, personal: { name: 'Personal', icon: 'user' } };
+const spaceName = (s) => SPACES[s]?.name || SPACES.work.name;
+const otherSpace = (s) => (s === 'personal' ? 'work' : 'personal');
+let spaceMemo = { list: null, map: null };
+/** id → space for every node of a node list (memoized per list; save() always installs a new list). */
+function spaceMap(list = nodes()) {
+  if (spaceMemo.list === list) return spaceMemo.map;
+  const by = new Map(list.map((n) => [n.id, n])); const map = new Map();
+  for (const n of list) {
+    const chain = []; let x = n;
+    while (x && !map.has(x.id) && !chain.includes(x)) { chain.push(x); x = by.get(x.parent); }
+    const s = x && map.has(x.id) ? map.get(x.id) : (chain[chain.length - 1].space === 'personal' ? 'personal' : 'work');
+    chain.forEach((c) => map.set(c.id, s));
+  }
+  spaceMemo = { list, map };
+  return map;
+}
+const spaceOf = (id) => spaceMap().get(id) || 'work';
+const inSpace = (n, s = S.space) => !!n && spaceOf(n.id) === s;
+/** Children of `parent`; at the top level only those in `space`. */
+const siblings = (parent, space = S.space) => (parent ? kids(parent) : kids(null).filter((n) => inSpace(n, space)));
+/** Keeps `space` only on top-level nodes. New top-level nodes without one go to the current space, moved ones keep theirs. */
+function settleSpaces(before, draft) {
+  const old = spaceMap(before.nodes);
+  for (const n of draft.nodes) {
+    if (n.parent) { delete n.space; continue; }
+    if ((n.space || old.get(n.id) || S.space) === 'personal') n.space = 'personal'; else delete n.space;
+  }
+}
+
+const pages = () => nodes().filter((n) => n.type === 'page' && inSpace(n));
+const items = () => nodes().filter((n) => isItem(n) && inSpace(n));
+const allItems = () => nodes().filter(isItem);
 const locationText = (n) => pathOf(n.parent).map((p) => p.title).join(' / ') || 'Top level';
-/** Every tag in use with how many resources have it, most used first. */
+/** Every tag in use in the current space with how many resources have it, most used first. */
 function allTags() {
   const m = new Map();
   for (const n of items()) for (const t of n.tags || []) m.set(t, (m.get(t) || 0) + 1);
@@ -115,6 +150,7 @@ function save({ message, mutate, files = [], index }) {
     try {
       const draft = structuredClone(S.manifest);
       mutate?.(draft);
+      settleSpaces(S.manifest, draft);
       const changes = [...files, { path: MANIFEST, content: JSON.stringify(draft, null, 2) + '\n' }];
       let nextIndex = null;
       if (index) {
@@ -246,7 +282,7 @@ async function startDemo() {
   start(await S.backend.loadManifest());
   // Build the demo search index from the sample files.
   const idx = {};
-  for (const n of items()) {
+  for (const n of allItems()) {
     if (n.type === 'page') idx[n.id] = extractText(await S.backend.readFile(n.file) || '').slice(0, MAX_TEXT);
     else idx[n.id] = linkText(n, await getDetails(n));
   }
@@ -313,6 +349,8 @@ const openPage = (id) => go('#/p/' + encodeURIComponent(id));
 addEventListener('hashchange', route);
 
 function render() {
+  const cur = S.view === 'page' && byId(S.current);
+  if (cur && !inSpace(cur)) { setSpace(spaceOf(cur.id)); toast(`Switched to ${spaceName(S.space)}`); }   // opened from a link or moved
   renderTree();
   const c = $('#content');
   const n = S.view === 'page' && byId(S.current);
@@ -330,7 +368,7 @@ function render() {
 /* Sidebar tree                                                        */
 /* ================================================================== */
 function renderTree() {
-  const build = (parent) => kids(parent).map((n) => {
+  const build = (parent) => siblings(parent).map((n) => {
     const ch = kids(n.id); const open = S.expanded.has(n.id);
     return `<li><div class="node ${S.current === n.id && S.view === 'page' ? 'active' : ''} ${S.flash === n.id ? 'new' : ''}" data-id="${esc(n.id)}" draggable="true">
       <span class="twisty ${ch.length ? '' : 'leaf'} ${open ? 'open' : ''}" data-tw>${ic('chev')}</span>
@@ -339,13 +377,33 @@ function renderTree() {
       <button class="btn subtle icon more" data-more="${esc(n.id)}" title="More actions" aria-label="More actions">${ic('more')}</button></div>
       ${ch.length && open ? `<ul class="tree">${build(n.id)}</ul>` : ''}</li>`;
   }).join('');
-  $('#tree').innerHTML = nodes().length ? build(null)
-    : '<li style="padding:8px 10px;color:var(--text-muted);font-size:13px">Nothing here yet</li>';
+  $('#tree').innerHTML = siblings(null).length ? build(null)
+    : `<li class="tree-empty">Nothing in ${esc(spaceName(S.space))} yet</li>`;
   S.flash = null;
   $$('.nav-item').forEach((el) => el.classList.toggle('active', el.dataset.nav === S.view));
-  const starCount = [...S.starred].filter(byId).length;
+  const starCount = [...S.starred].map(byId).filter((n) => isItem(n) && inSpace(n)).length;
   $('#starCount').textContent = starCount || '';
+  $$('#spaceTabs [data-space]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.space === S.space)));
+  $('#q').placeholder = `Search ${spaceName(S.space)}: titles, page text, #tags…  ( / )`;
 }
+
+/* ---------- Work / Personal tabs ---------- */
+function setSpace(s) { S.space = s === 'personal' ? 'personal' : 'work'; store.set(K.space, S.space); }
+/** Shows the other space. A page from the space being left is closed (the editor asks first about unsaved changes). */
+function switchSpace(s) {
+  if (s === S.space) return;
+  const cur = S.view === 'page' && byId(S.current);
+  if (cur && spaceOf(cur.id) !== s && !leaveEdit()) return;
+  setSpace(s);
+  $('#sr').classList.remove('open');
+  if (S.view === 'tags') {   // keep only the chosen tags that exist in this space
+    const have = allTags().map(([t]) => t);
+    S.tagSel = S.tagSel.filter((t) => have.includes(t));
+    history.replaceState(null, '', tagsHash(S.tagSel));
+  }
+  if (cur) go('#/'); else render();
+}
+$('#spaceTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-space]'); if (b) switchSpace(b.dataset.space); });
 
 $('#tree').addEventListener('click', (e) => {
   const more = e.target.closest('[data-more]');
@@ -378,7 +436,7 @@ function dropPlace(id, targetId, where) {
   if (where === 'inside') return { parent: t.id, index: Infinity };
   if (where === 'first') return { parent: t.id, index: 0 };
   const parent = t.parent ?? null;
-  const i = kids(parent).filter((x) => x.id !== id).findIndex((x) => x.id === t.id);
+  const i = siblings(parent).filter((x) => x.id !== id).findIndex((x) => x.id === t.id);
   return { parent, index: where === 'after' ? i + 1 : i };
 }
 const canDrop = (id, parent) => !id || !parent || (parent !== id && !pathOf(parent).some((p) => p.id === id));
@@ -418,6 +476,20 @@ treeHead.addEventListener('drop', (e) => {
   e.preventDefault(); clearDrop();
   moveTo(e.dataTransfer.getData(NODE_MIME), null, Infinity);
 });
+// Drop a tree item on a tab: on the other tab it moves there (top level), on the current one to the end of the top level.
+const spaceTabs = $('#spaceTabs');
+spaceTabs.addEventListener('dragover', (e) => {
+  const b = e.target.closest('[data-space]'); if (!b || !isNodeDrag(e)) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  if (!b.classList.contains('drop-target')) { clearDrop(); b.classList.add('drop-target'); }
+});
+spaceTabs.addEventListener('dragleave', (e) => { if (!spaceTabs.contains(e.relatedTarget)) clearDrop(); });
+spaceTabs.addEventListener('drop', (e) => {
+  const b = e.target.closest('[data-space]'); if (!b || !isNodeDrag(e)) return;
+  e.preventDefault(); clearDrop();
+  const id = e.dataTransfer.getData(NODE_MIME);
+  if (b.dataset.space === S.space) moveTo(id, null, Infinity); else moveToSpace(id, b.dataset.space);
+});
 
 /* ================================================================== */
 /* Context menu                                                        */
@@ -445,7 +517,8 @@ function openMenu(id, anchor) {
        <button data-a="folder">${ic('folder-plus')}New folder inside…</button><hr>
        <button data-a="edit">${ic('pencil')}${isItem(n) ? 'Edit details / move…' : 'Rename / move…'}</button>
        <button data-a="up">${ic('up')}Move up</button>
-       <button data-a="down">${ic('down')}Move down</button>`
+       <button data-a="down">${ic('down')}Move down</button>
+       <button data-a="space">${ic(SPACES[otherSpace(spaceOf(id))].icon)}Move to ${spaceName(otherSpace(spaceOf(id)))}</button>`
     + (isItem(n) ? `<button data-a="star">${ic('star')}${S.starred.has(id) ? 'Unstar' : 'Star'}</button>` : '')
     + `<hr><button data-a="delete" class="danger">${ic('trash')}Delete…</button>`;
   m.classList.add('open');
@@ -470,6 +543,7 @@ function openMenu(id, anchor) {
       edit: () => openEdit({ node: n }),
       up: () => reorder(id, -1),
       down: () => reorder(id, 1),
+      space: () => moveToSpace(id, otherSpace(spaceOf(id))),
       star: () => toggleStar(id),
       delete: () => deleteNode(id),
     })[a]?.();
@@ -497,26 +571,29 @@ function greeting() {
   return first && !/^demo$/i.test(first) ? `${part}, ${esc(first)}` : part;
 }
 function renderHome() {
-  if (!nodes().length) {
-    return `<div class="empty"><div class="thumb">${ic('plus')}</div><h2>Nothing here yet</h2>
+  const here = nodes().filter((n) => inSpace(n));
+  const other = spaceName(otherSpace(S.space));
+  if (!here.length) {
+    return `<div class="empty"><div class="thumb">${ic(SPACES[S.space].icon)}</div><h2>Nothing in ${esc(spaceName(S.space))} yet</h2>
       <p>Upload a saved HTML page or save a link. You can also drop a file or paste a URL anywhere in this window.</p>
+      ${nodes().length ? `<p class="space-hint">To bring something over from ${esc(other)}, open its <b>⋯</b> menu in the sidebar and choose <b>Move to ${esc(spaceName(S.space))}</b>, or drag it onto the ${esc(spaceName(S.space))} tab.</p>` : ''}
       <div style="display:flex;gap:8px;justify-content:center;margin-top:18px;flex-wrap:wrap">
         <button class="btn primary" data-act="upload">${ic('upload')}Upload a page</button>
         <button class="btn" data-act="addlink">${ic('link')}Save a link</button>
         <button class="btn" data-act="folder">${ic('folder-plus')}Create a folder</button></div></div>`;
   }
   const all = items();
-  const total = pages().reduce((s, p) => s + (p.size || 0), 0) + nodes().filter((n) => n.type === 'link' && n.file).reduce((s, p) => s + (p.size || 0), 0);
+  const total = pages().reduce((s, p) => s + (p.size || 0), 0) + here.filter((n) => n.type === 'link' && n.file).reduce((s, p) => s + (p.size || 0), 0);
   const latest = [...all].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-  const starred = [...S.starred].map(byId).filter(isItem);
-  const upNext = nodes().filter((n) => n.type === 'link' && (n.status === 'todo' || n.status === 'doing'))
+  const starred = [...S.starred].map(byId).filter((n) => isItem(n) && inSpace(n));
+  const upNext = here.filter((n) => n.type === 'link' && (n.status === 'todo' || n.status === 'doing'))
     .sort((a, b) => (a.status === 'doing' ? -1 : 0) - (b.status === 'doing' ? -1 : 0) || String(b.createdAt).localeCompare(String(a.createdAt)));
-  return `<div class="hero"><div><h1>${greeting()}</h1><p>All your saved articles and resources in one place.</p></div>
+  return `<div class="hero"><div><h1>${greeting()}</h1><p>Your ${esc(spaceName(S.space).toLowerCase())} articles and resources in one place.</p></div>
       <button class="btn primary" data-act="upload">${ic('plus')}Add resource</button></div>
     <div class="stats">
       <div class="stat"><b>${pages().length}</b><span>Saved pages</span></div>
-      <div class="stat"><b>${nodes().filter((n) => n.type === 'link').length}</b><span>Links</span></div>
-      <div class="stat"><b>${nodes().filter((n) => n.type === 'folder').length}</b><span>Folders</span></div>
+      <div class="stat"><b>${here.filter((n) => n.type === 'link').length}</b><span>Links</span></div>
+      <div class="stat"><b>${here.filter((n) => n.type === 'folder').length}</b><span>Folders</span></div>
       <div class="stat"><b>${fmtSize(total) || '0 KB'}</b><span>Stored</span></div></div>
     <div class="home-grid">
       <div class="card"><h2>${ic('history')}Recently updated</h2>${latest.slice(0, 8).map((n) => rowHtml(n)).join('') || '<div class="home-empty-row">Nothing yet</div>'}</div>
@@ -528,15 +605,15 @@ function renderHome() {
 }
 function renderList(kind) {
   const ids = kind === 'recent' ? S.recent : [...S.starred];
-  const list = ids.map(byId).filter(isItem);
+  const list = ids.map(byId).filter((n) => isItem(n) && inSpace(n));
   return `<div class="hero"><div><h1>${kind === 'recent' ? 'Recently viewed' : 'Starred'}</h1>
-    <p>${kind === 'recent' ? 'Resources you opened in this browser.' : 'Resources you starred in this browser.'}</p></div></div>
+    <p>${kind === 'recent' ? 'Resources' : 'Starred resources'} in ${esc(spaceName(S.space))} you ${kind === 'recent' ? 'opened' : 'starred'} in this browser.</p></div></div>
     <div class="card">${list.map((n) => rowHtml(n)).join('') || '<div class="home-empty-row">Nothing here yet</div>'}</div>`;
 }
 
 /* ---------- Tags view (#/tags/<tag>,<tag>) ---------- */
 function renderTags() {
-  return `<div class="hero"><div><h1>Tags</h1><p>Pick one or more tags to see the resources that have them.</p></div></div>
+  return `<div class="hero"><div><h1>Tags</h1><p>Pick one or more tags to see the resources in ${esc(spaceName(S.space))} that have them.</p></div></div>
     <div class="tag-filter"><label class="sr-only" for="tagFilter">Filter by tags</label><input id="tagFilter">
       <div class="seg" title="How to combine the tags"><button type="button" data-tagmode="all" class="${S.tagAny ? '' : 'on'}">Match all</button><button type="button" data-tagmode="any" class="${S.tagAny ? 'on' : ''}">Match any</button></div></div>
     <div id="tagResults"></div>`;
@@ -561,7 +638,7 @@ function refreshTagResults() {
     + `<div class="card"><h2>${ic('tag')}All tags <span style="font-weight:400;color:var(--text-muted)">· ${all.length}</span>
         ${all.length ? `<button type="button" class="btn ${S.tagEdit ? 'primary' : 'subtle'} h2-act" data-tagedit>${S.tagEdit ? `${ic('check')}Done` : `${ic('pencil')}Edit tags`}</button>` : ''}</h2>
       ${!all.length ? '<div class="home-empty-row">No tags yet. Add them when you upload a page or save a link, or later with "Edit details".</div>'
-        : S.tagEdit ? `<div class="tag-help">Rename a tag and press Enter, or delete it. Changes apply to every resource with that tag. Renaming to an existing tag merges the two.</div>
+        : S.tagEdit ? `<div class="tag-help">Rename a tag and press Enter, or delete it. Changes apply to every resource in ${esc(spaceName(S.space))} with that tag. Renaming to an existing tag merges the two.</div>
           ${all.map(([t, c]) => `<div class="tag-row" data-tagrow="${esc(t)}">${ic('tag')}<input class="tag-name" value="${esc(t)}" maxlength="80" aria-label="Name of the tag ${esc(t)}" spellcheck="false">
             <span class="tag-n">${c} resource${c === 1 ? '' : 's'}</span>
             <button type="button" class="btn primary" data-tagsave hidden>Save</button>
@@ -582,9 +659,9 @@ async function renameTag(oldT, raw) {
   S.tagBusy = true;
   try {
     await save({
-      message: into ? `Merge tag "${oldT}" into "${into}"` : `Rename tag "${oldT}" to "${to}"`,
+      message: (into ? `Merge tag "${oldT}" into "${into}"` : `Rename tag "${oldT}" to "${to}"`) + ` in ${spaceName(S.space)}`,
       mutate: (d) => d.nodes.forEach((x) => {
-        if (!(x.tags || []).includes(oldT)) return;
+        if (!(x.tags || []).includes(oldT) || !inSpace(x)) return;
         x.tags = [...new Set(x.tags.map((t) => (t === oldT ? to : t)))];
       }),
     });
@@ -599,7 +676,7 @@ async function deleteTag(t) {
   if (!confirm(`Delete the tag "${t}"?\n\nIt is removed from ${count} resource${count === 1 ? '' : 's'}. The resources themselves stay.`)) return;
   S.tagBusy = true;
   try {
-    await save({ message: `Delete tag "${t}"`, mutate: (d) => d.nodes.forEach((x) => { if ((x.tags || []).includes(t)) x.tags = x.tags.filter((y) => y !== t); }) });
+    await save({ message: `Delete tag "${t}" in ${spaceName(S.space)}`, mutate: (d) => d.nodes.forEach((x) => { if ((x.tags || []).includes(t) && inSpace(x)) x.tags = x.tags.filter((y) => y !== t); }) });
     S.tagSel = S.tagSel.filter((x) => x !== t);
     history.replaceState(null, '', tagsHash(S.tagSel));
     render(); toast(`Tag "${t}" deleted`);
@@ -621,7 +698,7 @@ $('#content').addEventListener('keydown', (e) => {
 /* HTML page view                                                      */
 /* ================================================================== */
 function crumbsHtml(n) {
-  return `<div class="crumbs"><a href="#/">Content</a>${pathOf(n.parent).map((c) => `<span class="sep">/</span>${isItem(c) ? `<a href="#/p/${encodeURIComponent(c.id)}">${esc(c.title)}</a>` : `<a data-crumb="${esc(c.id)}">${esc(c.title)}</a>`}`).join('')}</div>`;
+  return `<div class="crumbs"><a href="#/">${esc(spaceName(spaceOf(n.id)))}</a>${pathOf(n.parent).map((c) => `<span class="sep">/</span>${isItem(c) ? `<a href="#/p/${encodeURIComponent(c.id)}">${esc(c.title)}</a>` : `<a data-crumb="${esc(c.id)}">${esc(c.title)}</a>`}`).join('')}</div>`;
 }
 // Shown in the sticky header instead of the breadcrumbs once the page title has scrolled away.
 const barTitle = (n) => `<span class="bar-title" aria-hidden="true">${esc(n.title)}</span>`;
@@ -2060,7 +2137,7 @@ async function moveTo(id, parent, index) {
   const n = byId(id); parent = parent ?? null;
   if (!n || (parent && !byId(parent))) return;
   if (!canDrop(id, parent)) { toast('An item cannot be moved inside itself', true); return; }
-  const before = kids(parent).map((x) => x.id);
+  const before = siblings(parent, spaceOf(id)).map((x) => x.id);
   const ids = before.filter((x) => x !== id);
   ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
   const sameParent = (n.parent ?? null) === parent;
@@ -2075,8 +2152,17 @@ async function moveTo(id, parent, index) {
     render(); toast(sameParent ? 'Order saved' : `Moved to ${where}`);
   } catch (e) { fail(e); }
 }
+/** Moves an item (with everything inside it) to the end of the top level of the other space. */
+async function moveToSpace(id, space) {
+  const n = byId(id); if (!n || spaceOf(id) === space) return;
+  const order = Math.max(-1, ...siblings(null, space).map((k) => k.order ?? 0)) + 1;
+  try {
+    await save({ message: `Move "${n.title}" to ${spaceName(space)}`, mutate: (d) => Object.assign(d.nodes.find((x) => x.id === id), { parent: null, space, order }) });
+    render(); toast(`Moved "${n.title}" to ${spaceName(space)}`);
+  } catch (e) { fail(e); }
+}
 async function reorder(id, dir) {
-  const n = byId(id); const sibs = kids(n.parent); const i = sibs.findIndex((s) => s.id === id); const j = i + dir;
+  const n = byId(id); const sibs = siblings(n.parent, spaceOf(id)); const i = sibs.findIndex((s) => s.id === id); const j = i + dir;
   if (j < 0 || j >= sibs.length) return;
   const ids = sibs.map((s) => s.id); [ids[i], ids[j]] = [ids[j], ids[i]];
   try {
@@ -2121,10 +2207,10 @@ async function removeCopy(n) {
 /* ================================================================== */
 /* Location picker                                                     */
 /* ================================================================== */
-function locationOptions(selected, exclude) {
+function locationOptions(selected, exclude, space = S.space) {
   const banned = new Set(exclude ? [exclude, ...descendants(exclude).map((d) => d.id)] : []);
   const out = ['<option value="">Top level</option>'];
-  const walk = (parent, depth) => kids(parent).forEach((n) => {
+  const walk = (parent, depth) => siblings(parent, space).forEach((n) => {
     if (banned.has(n.id)) return;
     out.push(`<option value="${esc(n.id)}" ${n.id === selected ? 'selected' : ''}>${'    '.repeat(depth)}${n.type === 'folder' ? '📁' : n.type === 'link' ? '🔗' : '📄'} ${esc(n.title)}</option>`);
     walk(n.id, depth + 1);
@@ -2132,6 +2218,23 @@ function locationOptions(selected, exclude) {
   walk(null, 0);
   return out.join('');
 }
+/** Fills a Location select for `space`, and the Work / Personal switch above it. */
+function fillLocation(sel, selected, exclude, space = S.space) {
+  const el = $(sel);
+  el.dataset.space = space; el.dataset.exclude = exclude || '';
+  el.innerHTML = locationOptions(selected ?? null, exclude, space);
+  $$(`[data-space-for="${el.id}"] button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.locSpace === space)));
+}
+/** What a Location field points at: a folder or item, or (parent null) the top level of its space. */
+const placeOf = (sel) => { const el = $(sel); return { parent: el.value || null, space: el.dataset.space === 'personal' ? 'personal' : 'work' }; };
+$$('[data-space-for]').forEach((g) => {
+  g.innerHTML = Object.entries(SPACES).map(([k, v]) => `<button type="button" data-loc-space="${k}" aria-pressed="false">${ic(v.icon)}${esc(v.name)}</button>`).join('');
+  g.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-loc-space]'); if (!b) return;
+    const el = $('#' + g.dataset.spaceFor);
+    if (b.dataset.locSpace !== el.dataset.space) fillLocation('#' + el.id, null, el.dataset.exclude || null, b.dataset.locSpace);
+  });
+});
 
 /* ================================================================== */
 /* Edit details / new folder                                           */
@@ -2142,7 +2245,7 @@ async function openEdit({ node, parent }) {
   const isPage = node?.type === 'page'; const isLink = node?.type === 'link';
   $('#editTitle').textContent = node ? (isLink ? 'Edit link' : isPage ? 'Edit page details' : 'Edit folder') : 'New folder';
   $('#eTitle').value = node?.title || '';
-  $('#eParent').innerHTML = locationOptions(node ? node.parent : parent, node?.id);
+  fillLocation('#eParent', node ? node.parent : parent, node?.id, node ? spaceOf(node.id) : parent ? spaceOf(parent) : S.space);
   $('#ePageOnly').hidden = !isPage;
   $('#eLinkOnly').hidden = !isLink;
   $('#eTagsWrap').hidden = !isItem(node);
@@ -2161,10 +2264,14 @@ async function openEdit({ node, parent }) {
 $('#editForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const title = $('#eTitle').value.trim(); if (!title) return;
-  const parent = $('#eParent').value || null;
+  const { parent, space } = placeOf('#eParent');
   const { node } = editing;
+  const moved = node && spaceOf(node.id) !== space;   // to the other space
   $('#eSave').disabled = true;
-  const moveTo = (x, d) => { if ((x.parent ?? null) !== parent) { x.order = nextOrderIn(d.nodes, parent); x.parent = parent; } };
+  const moveTo = (x, d) => {
+    if ((x.parent ?? null) !== parent || moved) { x.order = nextOrderIn(d.nodes, parent); x.parent = parent; }
+    if (!parent) x.space = space;
+  };
   try {
     if (node?.type === 'link') {
       const url = $('#eUrl').value.trim();
@@ -2177,19 +2284,21 @@ $('#editForm').addEventListener('submit', async (e) => {
       if (info.url !== node.url) Object.assign(fields, { domain: info.domain, provider: info.provider, embed: info.embed, internal: info.internal, colors: colorsFor(info.domain), thumb: info.embed ? (node.embed?.id === info.embed.id ? node.thumb : fallbackThumb(info.embed)) : '' });
       if (!KINDS[fields.kind].status && node.status) fields.status = '';
       await saveDetails({ ...node, ...fields }, d, `Edit "${title}"`, (x, m) => { moveTo(x, m); Object.assign(x, fields); });
-      toast('Saved');
+      toast(moved ? `Saved and moved to ${spaceName(space)}` : 'Saved');
     } else if (node) {
       const fields = { title };
       if (node.type === 'page') Object.assign(fields, { tags: TP.e.value, sourceUrl: $('#eSource').value.trim(), allowScripts: $('#eScripts').checked });
       await save({ message: `Edit "${title}"`, mutate: (d) => { const x = d.nodes.find((y) => y.id === node.id); moveTo(x, d); Object.assign(x, fields); } });
-      toast('Saved');
+      toast(moved ? `Saved and moved to ${spaceName(space)}` : 'Saved');
     } else {
       const id = newId('f');
-      await save({ message: `Create folder "${title}"`, mutate: (d) => d.nodes.push({ id, type: 'folder', title, parent, order: nextOrderIn(d.nodes, parent) }) });
+      await save({ message: `Create folder "${title}"`, mutate: (d) => d.nodes.push({ id, type: 'folder', title, parent, order: nextOrderIn(d.nodes, parent), ...(parent ? {} : { space }) }) });
+      setSpace(space);   // show where it went
       S.flash = id; toast('Folder created');
     }
     if (parent) S.expanded.add(parent);
     store.set(K.expanded, [...S.expanded]);
+    if (moved && S.view === 'page' && pathOf(S.current).some((p) => p.id === node.id)) setSpace(space);   // the open page went along
     $('#editScrim').classList.remove('open');
     render();
   } catch (err) { fail(err); } finally { $('#eSave').disabled = false; }
@@ -2219,17 +2328,18 @@ function openUpload({ parent, replace, attachTo, entries, kind, url, clip } = {}
   $('#upError').textContent = '';
   $('#pvFrame').hidden = true; $('#pvPh').hidden = false; $('#pvFrame').srcdoc = '';
   const defParent = replace ? replace.parent : parent !== undefined ? parent : (S.view === 'page' ? byId(S.current)?.parent : null);
-  $('#fParent').innerHTML = locationOptions(defParent ?? null, replace?.id);
+  const defSpace = replace ? spaceOf(replace.id) : defParent ? spaceOf(defParent) : S.space;
+  fillLocation('#fParent', defParent, replace?.id, defSpace);
   $$('input[name=mode]').forEach((r) => { r.checked = r.value === ((replace || attachTo)?.importMode === 'clean' ? 'clean' : 'original'); });
   $('#fScripts').checked = !!(replace || attachTo)?.allowScripts;
   $$('[data-pv]').forEach((x) => x.classList.toggle('on', x.dataset.pv === 'original'));
   // Link side
-  $('#lParent').innerHTML = locationOptions(defParent ?? null);
+  fillLocation('#lParent', defParent, null, defSpace);
   $('#lUrl').value = ''; $('#lDetect').innerHTML = ''; $('#lFields').hidden = true; $('#lPreview').hidden = true; $('#lPh').hidden = false;
   ['#lTitle', '#lDesc', '#lNotes', '#lByline'].forEach((s) => { $(s).value = ''; });
   TP.l.set([]);
   // New page side
-  $('#nParent').innerHTML = locationOptions(defParent ?? null);
+  fillLocation('#nParent', defParent, null, defSpace);
   $('#nTitle').value = ''; TP.n.set([]); renderTemplates();
   $('#upFoot span').innerHTML = S.backend.kind === 'demo' ? 'Demo mode: saved in this tab only'
     : `Saved as one commit to <code>${esc(S.backend.branch)}</code> in <code>${esc(S.backend.label)}</code>`;
@@ -2310,7 +2420,7 @@ function showTemplate() {
 $('#nTemplates').addEventListener('change', showTemplate);
 async function createPage() {
   const title = $('#nTitle').value.trim() || 'Untitled page';
-  const parent = $('#nParent').value || null;
+  const { parent, space } = placeOf('#nParent');
   const tags = TP.n.value;
   const tpl = chosenTemplate();
   store.set(K.template, tpl.id);
@@ -2325,11 +2435,13 @@ async function createPage() {
       mutate: (d) => d.nodes.push({
         id, type: 'page', title, parent, order: nextOrderIn(d.nodes, parent), file, sourceUrl: '', tags,
         importMode: 'authored', allowScripts: false, size: byteLength(html), createdBy: S.me.login, createdAt: now, updatedAt: now,
+        ...(parent ? {} : { space }),
       }),
       index: (idx) => { idx[id] = extractText(html).slice(0, MAX_TEXT); },
     });
     S.cache.set(`${file}@${now}`, Promise.resolve(html));
     $('#uploadScrim').classList.remove('open');
+    setSpace(space);
     S.flash = id;
     toast('Page created. Type / on an empty line to add blocks.');
     startEdit(byId(id));
@@ -2389,7 +2501,7 @@ function fillUploadForm(res) {
         $('#upTitle').textContent = `Replace "${dup.title}" with a new version`;
         $('#doUpload').textContent = 'Save';
         $('#fTitle').value = dup.title; TP.f.set(dup.tags || []);
-        $('#fParent').innerHTML = locationOptions(dup.parent, dup.id);
+        fillLocation('#fParent', dup.parent, dup.id, spaceOf(dup.id));
         updateCommitMsg();
       }
       $('#dupAlert').innerHTML = '';
@@ -2487,7 +2599,7 @@ async function onLinkInput() {
     return;
   }
   const dup = nodes().find((n) => n.type === 'link' && n.url === info.url);
-  const dupHtml = dup ? `<div class="alert">${ic('warn')}<div>Already in your hub: <b>${esc(dup.title)}</b><div class="acts"><button class="btn" type="button" data-opendup="${esc(dup.id)}">Open it</button></div></div></div>` : '';
+  const dupHtml = dup && !inSpace(dup) ? `<div class="alert">${ic('info')}<div>This link is already saved in ${esc(spaceName(spaceOf(dup.id)))}.</div></div>` : dup ? `<div class="alert">${ic('warn')}<div>Already in your hub: <b>${esc(dup.title)}</b><div class="acts"><button class="btn" type="button" data-opendup="${esc(dup.id)}">Open it</button></div></div></div>` : '';
   U.link = { ...info, colors: colorsFor(info.domain), thumb: fallbackThumb(info.embed), descriptionSource: '' };
   $('#lDetect').innerHTML = detectCard(info, info.oembed ? 'loading' : 'none') + dupHtml;
   $('#lFields').hidden = false;
@@ -2555,8 +2667,8 @@ function restoreForm() {
 async function saveLink() {
   const { node, details } = linkDraft();
   const id = newId('l');
-  const parent = $('#lParent').value || null;
-  Object.assign(node, { id, parent, data: `${PAGES_DIR}${id}.json`, createdBy: S.me.login });
+  const { parent, space } = placeOf('#lParent');
+  Object.assign(node, { id, parent, data: `${PAGES_DIR}${id}.json`, createdBy: S.me.login }, parent ? {} : { space });
   const step = progress(['Preparing the link', `Committing ${node.data}, manifest and search index`, 'Updating the sidebar']);
   step(1);
   try {
@@ -2570,6 +2682,7 @@ async function saveLink() {
     step(3);
     S.flash = id;
     $('#uploadScrim').classList.remove('open');
+    setSpace(space);
     openPage(id);
     toast('Link added');
     // Opened by the bookmarklet: close the small window (if the browser refuses, the new link stays open).
@@ -2610,7 +2723,7 @@ $('#doUpload').onclick = async () => {
       S.linkTab = 'copy';
     } else {
       const title = $('#fTitle').value.trim() || res.title || 'Untitled';
-      const parent = $('#fParent').value || null;
+      const { parent, space } = placeOf('#fParent');
       const tags = TP.f.value;
       const sourceUrl = $('#fSource').value.trim();
       const message = $('#fCommit').value.trim() || `Upload "${title}"`;
@@ -2621,7 +2734,8 @@ $('#doUpload').onclick = async () => {
           files: [{ path: node.file, content: html }],
           mutate: (d) => {
             const x = d.nodes.find((y) => y.id === id);
-            if ((x.parent ?? null) !== parent) { x.order = nextOrderIn(d.nodes, parent); x.parent = parent; }
+            if ((x.parent ?? null) !== parent || spaceOf(id) !== space) { x.order = nextOrderIn(d.nodes, parent); x.parent = parent; }
+            if (!parent) x.space = space;
             Object.assign(x, { title, tags, sourceUrl, importMode: mode, allowScripts, size: byteLength(html), updatedAt: now });
           },
           index: (idx) => { idx[id] = text; },
@@ -2636,11 +2750,13 @@ $('#doUpload').onclick = async () => {
           mutate: (d) => d.nodes.push({
             id, type: 'page', title, parent, order: nextOrderIn(d.nodes, parent), file, sourceUrl, tags,
             importMode: mode, allowScripts, size: byteLength(html), createdBy: S.me.login, createdAt: now, updatedAt: now,
+            ...(parent ? {} : { space }),
           }),
           index: (idx) => { idx[id] = text; },
         });
         S.cache.set(`${file}@${now}`, Promise.resolve(html));
       }
+      setSpace(space);   // show where it went
     }
     step(3);
     S.flash = id;
