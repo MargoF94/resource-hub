@@ -34,6 +34,7 @@ Resource Hub: a static, single-user, Confluence-style library for saved web page
 | `assets/js/tagpicker.js` | `TagPicker`: searchable multi-select used for every tag field (`TP.f/l/e` in main.js) and the Tags view filter |
 | `assets/js/editor.js` | Page editor helpers: `serializeDoc`, `foldData`/`unfoldData` for the HTML tab, `normalizeLinkUrl`, `Picker` (Remove blocks, and the editor's own undo stack: `record(op)`, `removeEl`). UI and saving are in `main.js` (`startEdit`, `renderEditor`, `saveEdit`) |
 | `assets/js/compose.js` | Pages written in the hub (`importMode: 'authored'`): `DOC_CSS` (kept in `<style data-rh-doc>`, swapped by `restyleDoc()`), `newDocHtml`, `TEMPLATES`, block HTML (`BLOCK`, `INLINE`), DOM operations returning `{undo, redo}` (`insertBlock`, `insertInline`, `toggleCode`, `changeTable`, `setLayout`, `unwrapCols`, `attrOp`, `snapshotOp`, `moveOp`), `activeBlock`, `prepareEditing`/`prepareSave`, `refreshTocs`, `EMOJI`. UI (Insert menu, `/`, block toolbar, emoji, images) is in main.js after `saveEdit` |
+| `assets/js/mdpage.js` | `markdownToPage(md, fallbackTitle)` → `{ title, html, sourceUrl, tags }`: a `.md` upload becomes a written page (`newDocHtml`). CommonMark-style blocks + GFM tables, task lists and alerts (→ `rh-panel`), heading ids from compose's `slug()` so `#links` and the TOC agree. Escapes everything; links only http(s)/mailto/tel/#/relative, images also `data:image` |
 | `assets/js/links.js` | URL detection (YouTube / Vimeo / Loom), oEmbed, embeds, timestamps, link kinds and status |
 | `assets/js/markdown.js` | Small, escaping Markdown renderer for notes |
 | `assets/js/util.js` | `$`, `$$`, `esc`, `ic`, ids, formatters, `store` (localStorage) / `session` |
@@ -126,6 +127,9 @@ Work / Personal (Dec 11, 2026): two tabs under Content (`#spaceTabs`). Tree, hom
 search, Up next and "related" only show the open tab; breadcrumbs start with its name. Move between tabs: node menu
 "Move to …" (`moveToSpace()`), drag onto a tab, or the switch next to Location (`[data-space-for]`) in the Add resource and
 Edit dialogs. A duplicate link in the other tab only gets a note (no title shown). Demo mode has two Personal folders.
+Markdown upload (Dec 14, 2026): Add resource takes `.md` (alone, or in a folder/.zip with its images; an `.html` in the same drop wins).
+`importEntries()` returns `markdown: true` and the converted page; the dialog hides "Store as"/scripts and the Original/Reader switch
+(`#fModeWrap`, `#pvSeg`, note `#mdNote`) and saves with `importMode: 'authored'` (a link's attached copy stays `original`).
 Not done yet: editing the saved HTML copy attached to a link (only `type: 'page'` is editable); converting an uploaded
 Confluence page into an editable written page (panels/expands/layouts → rh- blocks); Markdown-style autoformat (`## `).
 

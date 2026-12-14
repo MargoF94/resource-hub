@@ -107,7 +107,7 @@
     <header><h2 id="upTitle">Add resource</h2><button class="btn subtle icon" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></header>
     <div class="body">
       <div class="kind-switch" id="kindSwitch">
-        <button class="kind on" data-kind="html" type="button"><span class="thumb"><svg class="i"><use href="#i-file"/></svg></span><span><b>HTML page</b><small>Upload a saved copy (SingleFile, .zip or folder). Readable offline, even if the site changes.</small></span></button>
+        <button class="kind on" data-kind="html" type="button"><span class="thumb"><svg class="i"><use href="#i-file"/></svg></span><span><b>HTML page</b><small>Upload a saved copy (SingleFile, .zip or folder) or a Markdown file. Readable offline, even if the site changes.</small></span></button>
         <button class="kind" data-kind="link" type="button"><span class="thumb"><svg class="i"><use href="#i-link"/></svg></span><span><b>Link</b><small>Save just the URL. Best for videos, web apps, dashboards and live documents.</small></span></button>
         <button class="kind" data-kind="new" type="button"><span class="thumb"><svg class="i"><use href="#i-file-plus"/></svg></span><span><b>New page</b><small>Write it here: headings, panels, tables, expandable sections, columns.</small></span></button>
       </div>
@@ -136,12 +136,12 @@
           <p class="new-hint">The page opens in the editor. Type <kbd>/</kbd> on an empty line to add panels, tables, expandable sections, columns, a table of contents, status labels and more.</p>
         </div>
         <div id="htmlForm">
-          <input type="file" id="pickFiles" multiple accept=".html,.htm,.xhtml,.zip,image/*,.css,.js,.woff,.woff2,.ttf,.otf" hidden>
+          <input type="file" id="pickFiles" multiple accept=".html,.htm,.xhtml,.zip,.md,.markdown,image/*,.css,.js,.woff,.woff2,.ttf,.otf" hidden>
           <input type="file" id="pickFolder" webkitdirectory hidden>
           <div class="dropzone" id="drop">
             <svg class="i"><use href="#i-upload"/></svg>
             <b>Drop a page here</b>
-            A SingleFile <code>.html</code>, a <code>.zip</code>, or an <code>.html</code> together with its <code>_files</code> folder
+            A SingleFile <code>.html</code>, a <code>.zip</code>, an <code>.html</code> together with its <code>_files</code> folder, or a Markdown <code>.md</code> file
             <div class="acts">
               <button class="btn" type="button" id="pickFilesBtn">Choose file(s)</button>
               <button class="btn" type="button" id="pickFolderBtn">Choose folder</button>
@@ -162,11 +162,14 @@
               <div class="field"><label for="fTags">Tags</label><input type="text" id="fTags"></div>
               <div class="field"><label for="fSource">Source URL</label><input type="text" id="fSource" placeholder="https://…"></div>
             </div>
+            <p class="md-note" id="mdNote" hidden>Markdown becomes a page written in the hub: edit it later like any page you write here, with panels, tables, columns and the rest.</p>
+            <div id="fModeWrap">
             <div class="field"><label>Store as</label>
               <label class="choice"><input type="radio" name="mode" value="original" checked><span><b>Original page</b><small>Keep the file exactly as saved. You can still switch to Reader view later.</small></span></label>
               <label class="choice"><input type="radio" name="mode" value="clean"><span><b>Clean article only</b><small>Remove site menus, scripts and styling; keep the article body. Smaller file.</small></span></label>
             </div>
             <label class="check"><input type="checkbox" id="fScripts"> <span>Allow page scripts <span style="color:var(--text-muted)">(they run in an isolated frame with no access to the hub or your token; leave this off unless the page needs it)</span></span></label>
+            </div>
             <div class="field" style="margin-top:12px"><label for="fCommit">Commit message</label><input type="text" id="fCommit"></div>
           </div>
           <div id="upProgress" hidden><h3 style="margin:4px 0">Saving to GitHub…</h3><ul class="progress" id="progList"></ul></div>
@@ -182,7 +185,7 @@
         </div>
         <div class="preview" id="htmlPv">
           <div class="bar"><span id="pvLabel">Preview</span>
-            <div class="seg" style="height:26px"><button class="on" data-pv="original" type="button">Original</button><button data-pv="reader" type="button">Reader</button></div></div>
+            <div class="seg" id="pvSeg" style="height:26px"><button class="on" data-pv="original" type="button">Original</button><button data-pv="reader" type="button">Reader</button></div></div>
           <div class="ph" id="pvPh">The preview appears here after you choose a page</div>
           <iframe id="pvFrame" hidden sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Preview"></iframe>
         </div>

@@ -43,6 +43,7 @@ body.rh-doc{box-sizing:border-box;max-width:960px;margin:0 auto;padding:6px 32px
 .rh-doc p{margin:.75em 0}
 .rh-doc ul,.rh-doc ol{margin:.75em 0;padding-left:1.6em}
 .rh-doc li{margin:.2em 0}.rh-doc li>p{margin:.2em 0}.rh-doc li>ul,.rh-doc li>ol{margin:.2em 0}
+.rh-doc li.rh-task{list-style:none;position:relative}.rh-doc li.rh-task>.rh-check{position:absolute;left:-1.3em;user-select:none}
 .rh-doc a{color:var(--rh-link);text-decoration:none}.rh-doc a:hover{text-decoration:underline}
 .rh-doc strong,.rh-doc b{font-weight:700}
 .rh-doc blockquote{margin:.75em 0;padding:0 0 0 16px;border-left:2px solid var(--rh-border);color:var(--rh-subtle)}
@@ -538,7 +539,7 @@ export function prepareSave(doc) {
 }
 
 /* ---------- table of contents ---------- */
-const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'section';
+export const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'section';
 /** Rebuilds every nav.rh-toc from the page's headings (h1–h4), giving headings ids where they have none. */
 export function refreshTocs(doc) {
   const tocs = [...doc.querySelectorAll('nav.rh-toc')]; if (!tocs.length) return;

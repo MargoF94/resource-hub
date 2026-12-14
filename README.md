@@ -5,6 +5,7 @@ folder tree, and read it later. The app runs on **GitHub Pages**. Your pages are
 and read with a personal access token. There's no server.
 
 - Upload a **SingleFile** `.html`, a **.zip**, or an **`.html` + `_files` folder**. Local images, CSS and fonts are inlined into one self-contained file.
+- Upload a **Markdown** file (`.md`, or a folder / `.zip` with its images) and it becomes a page written in the hub, editable like one you wrote here. GitHub alerts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) become panels; tables, task lists, code blocks and `#heading` links work. A leading `# Heading` (or `title:` in front matter) becomes the title; `source:` and `tags:` front matter fill those fields.
 - **Original** view (exactly as saved) or **Reader** view (article only, site menus removed, easy-to-read typography that follows your light/dark setting). Headings, bold, code and note/warning panels are kept even when a site draws them only with CSS. "Clean article only" uploads use the same conversion.
 - **Highlight** text while reading: select it, pick a colour, optionally add a note. Highlights show in Original and Reader view, are listed under Details → Highlights, and never change the saved page file.
 - **Write pages** from scratch: **Add resource → New page** (or the page icon next to *Content* in the sidebar). Start blank or from a template (*Guide with sections*, *Meeting notes*), then type <kbd>/</kbd> on an empty line, or use **Insert**, to add Confluence-style blocks: info / note / success / warning / error **panels**, **expand** sections, **cards** (a box with a heading), **tables**, **columns** (wide + narrow, two or three equal), a **table of contents** that fills in from the headings, **status** labels, **button** links, dates, **code** blocks, dividers, images (pick, paste or drop) and **emoji**. Click a block for its toolbar: change the panel type, add or remove table rows and columns, switch the column layout, choose whether an expand starts open. Pages written here follow the Light/Dark switch.
@@ -89,6 +90,7 @@ assets/js/github.js     GitHub REST API client (atomic commits through the Git D
 assets/js/importer.js   file/zip/folder import, asset inlining, Reader extraction and Reader stylesheet
 assets/js/editor.js     page editor helpers (serialize, HTML-view folding, Remove blocks picker, undo stack)
 assets/js/compose.js   pages written in the hub: stylesheet, templates, blocks (panels, expands, tables, columns…)
+assets/js/mdpage.js    Markdown file → page written in the hub (for .md uploads)
 assets/js/highlights.js text-quote anchoring and <mark> wrapping for highlights
 assets/js/links.js      link detection, oEmbed lookups, embeds, timestamps
 assets/js/markdown.js   small safe Markdown renderer for notes

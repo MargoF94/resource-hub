@@ -1,6 +1,7 @@
-// Turns what the user dropped (a SingleFile .html, an .html + _files folder, or a .zip)
+// Turns what the user dropped (a SingleFile .html, an .html + _files folder, a .zip, or a Markdown .md file)
 // into ONE self-contained HTML string. It also detects the title and source URL, and
-// extracts Reader-mode HTML and plain text for search.
+// extracts Reader-mode HTML and plain text for search. Markdown becomes a page written in the hub (mdpage.js).
+import { markdownToPage } from './mdpage.js';
 
 const JSZIP_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 
@@ -13,6 +14,7 @@ const MIME = {
 const extOf = (p) => (p.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
 const mimeOf = (p) => MIME[extOf(p)] || 'application/octet-stream';
 const isHtml = (p) => /\.(html?|xhtml)$/i.test(p);
+const isMarkdown = (p) => /\.(md|markdown|mdown|mkd)$/i.test(p);
 const isZip = (p) => /\.zip$/i.test(p);
 const dirname = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '');
 
@@ -436,16 +438,19 @@ export function withBase(html) {
  */
 export async function importEntries(entries) {
   entries = await expandZips(entries);
-  const htmls = entries.filter((e) => isHtml(e.path));
-  if (!htmls.length) throw new Error('No .html file found. Drop an .html file, a .zip, or a folder that contains one.');
-  // Pick the main page: the shallowest one, then index.html, then the largest.
-  htmls.sort((a, b) => (a.path.split('/').length - b.path.split('/').length)
-    || (/(^|\/)index\.html?$/i.test(b.path) - /(^|\/)index\.html?$/i.test(a.path))
-    || (b.size - a.size));
+  let htmls = entries.filter((e) => isHtml(e.path));
+  const markdown = !htmls.length && entries.some((e) => isMarkdown(e.path));   // an .html wins over a README.md next to it
+  if (markdown) htmls = entries.filter((e) => isMarkdown(e.path));
+  if (!htmls.length) throw new Error('No .html or .md file found. Drop an .html file, a Markdown file, a .zip, or a folder that contains one.');
+  // Pick the main page: the shallowest one, then index.html (README.md), then the largest.
+  const isIndex = (p) => /(^|\/)(index\.html?|readme\.md)$/i.test(p);
+  htmls.sort((a, b) => (a.path.split('/').length - b.path.split('/').length) || (isIndex(b.path) - isIndex(a.path)) || (b.size - a.size));
   const main = htmls[0];
   const bytes = await main.read();
-  let html = decodeHtml(bytes);
-  const assets = entries.filter((e) => e !== main && !isHtml(e.path));
+  const name = main.path.split('/').pop();
+  const page = markdown ? markdownToPage(new TextDecoder('utf-8').decode(bytes), name.replace(/\.[^.]+$/, '')) : null;
+  let html = page ? page.html : decodeHtml(bytes);
+  const assets = entries.filter((e) => e !== main && !isHtml(e.path) && !isMarkdown(e.path));
   let inlined = 0; let missing = [];
   let kind = 'single';
   if (assets.length) {
@@ -454,11 +459,11 @@ export async function importEntries(entries) {
     html = res.html; inlined = res.inlined; missing = res.missing;
   }
   const info = analyze(html);
-  const name = main.path.split('/').pop();
   return {
     name,
     html,
     kind,
+    markdown,
     originalSize: bytes.length + assets.reduce((s, e) => s + (e.size || 0), 0),
     size: new TextEncoder().encode(html).length,
     fileCount: entries.length,
@@ -466,6 +471,9 @@ export async function importEntries(entries) {
     missing,
     otherHtml: htmls.slice(1).map((e) => e.path),
     ...info,
-    title: info.title || name.replace(/\.(html?|xhtml)$/i, ''),
+    title: page?.title || info.title || name.replace(/\.(html?|xhtml)$/i, ''),
+    sourceUrl: page ? page.sourceUrl : info.sourceUrl,
+    tags: page?.tags || [],
+    ...(page ? { inlineImages: (html.match(/<img[^>]+src="data:image\//g) || []).length } : {}),   // not the stylesheet's icons
   };
 }

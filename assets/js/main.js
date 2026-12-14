@@ -2474,10 +2474,11 @@ function fillUploadForm(res) {
   $('#fSize').textContent = `${fmtSize(res.size)}${res.kind === 'bundle' ? ` (from ${res.fileCount} files)` : ''} · ${res.words.toLocaleString()} words`;
   const b = (cls, text, icon = '') => `<span class="badge ${cls}">${icon ? ic(icon) : ''}${esc(text)}</span>`;
   const badges = [];
+  if (res.markdown) badges.push(b('', 'Markdown: becomes a page written in the hub', 'check'));
   if (res.kind === 'bundle') badges.push(b('', `Bundled into one file: ${res.inlined} assets inlined`, 'check'));
   else if (res.isSingleFile) badges.push(b('', 'Saved with SingleFile (self-contained)', 'check'));
   if (res.inlineImages && res.kind !== 'bundle') badges.push(b('', `${res.inlineImages} inline images`));
-  if (res.kind === 'single' && res.brokenImages) badges.push(b('warn', `${res.brokenImages} local images missing: also add the _files folder (or upload a .zip)`, 'warn'));
+  if (res.kind === 'single' && res.brokenImages) badges.push(b('warn', `${res.brokenImages} local images missing: also add ${res.markdown ? 'the image files' : 'the _files folder'} (or upload a .zip)`, 'warn'));
   if (res.remoteImages) badges.push(b('warn', `${res.remoteImages} images load from the web`));
   if (res.scripts) badges.push(b('warn', `${res.scripts} scripts (blocked unless allowed)`));
   if (res.otherHtml.length) badges.push(b('warn', `${res.otherHtml.length} other .html file(s) ignored`));
@@ -2487,7 +2488,8 @@ function fillUploadForm(res) {
   $('#missingBox').innerHTML = res.missing.length
     ? `<div style="font-size:12px;color:var(--warn);margin:-6px 0 4px">${res.missing.length} referenced file(s) were not found and will not show:</div><ul class="missing">${res.missing.slice(0, 30).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : '';
   $('#fTitle').value = U.replace ? U.replace.title : res.title;
-  TP.f.set(U.replace?.tags || []);
+  TP.f.set(U.replace?.tags || res.tags || []);
+  $('#mdNote').hidden = !res.markdown; $('#fModeWrap').hidden = !!res.markdown;
   $('#fSource').value = res.sourceUrl || U.replace?.sourceUrl || '';
   updateCommitMsg();
   const dup = !U.replace && !U.attachTo && res.sourceUrl && pages().find((p) => p.sourceUrl && p.sourceUrl === res.sourceUrl);
@@ -2508,7 +2510,7 @@ function fillUploadForm(res) {
     };
   }
   $('#doUpload').disabled = res.size > MAX_SIZE;
-  U.pv = $('input[name=mode]:checked').value === 'clean' ? 'reader' : 'original';
+  U.pv = !res.markdown && $('input[name=mode]:checked').value === 'clean' ? 'reader' : 'original';
   $$('[data-pv]').forEach((x) => x.classList.toggle('on', x.dataset.pv === U.pv));
   showPreview();
 }
@@ -2522,6 +2524,8 @@ async function showPreview() {
   if (!U.res) return;
   const seq = ++U.pvSeq; const res = U.res;
   const f = $('#pvFrame'); f.hidden = false; $('#pvPh').hidden = true;
+  $('#pvSeg').hidden = !!res.markdown;
+  if (res.markdown) { $('#pvLabel').textContent = 'Preview · page written in the hub'; f.srcdoc = withBase(themedReader(res.html)); return; }
   $('#pvLabel').textContent = `Preview · ${U.pv === 'reader' ? 'Reader (article only)' : 'Original as saved'} · scripts blocked`;
   if (U.pv !== 'reader') { f.srcdoc = withBase(res.html); return; }
   f.srcdoc = '<p style="font:14px system-ui,sans-serif;color:#626f86;padding:40px;text-align:center">Preparing the article…</p>';
@@ -2694,8 +2698,9 @@ $('#doUpload').onclick = async () => {
   if (U.kind === 'link') { if (U.link) saveLink(); return; }
   if (U.kind === 'new') { createPage(); return; }
   const res = U.res; if (!res) return;
-  const mode = $('input[name=mode]:checked').value;
-  const allowScripts = $('#fScripts').checked;
+  // Markdown is stored as a page written in the hub (a link's saved copy stays an ordinary page).
+  const mode = res.markdown ? (U.attachTo ? 'original' : 'authored') : $('input[name=mode]:checked').value;
+  const allowScripts = !res.markdown && $('#fScripts').checked;
   let html = res.html;
   if (mode === 'clean') {
     $('#doUpload').disabled = true;
@@ -2760,7 +2765,7 @@ $('#doUpload').onclick = async () => {
     }
     step(3);
     S.flash = id;
-    const msg = U.attachTo ? 'Saved copy attached' : U.replace ? 'New version saved' : 'Page uploaded';
+    const msg = U.attachTo ? 'Saved copy attached' : U.replace ? 'New version saved' : res.markdown ? 'Page created from Markdown' : 'Page uploaded';
     $('#uploadScrim').classList.remove('open');
     if (S.current === id) render(); else openPage(id);
     toast(msg);

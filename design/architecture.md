@@ -103,6 +103,11 @@ A `<base target="_blank">` is injected so external links open in a new tab.
    `POST blobs` (page HTML) → `POST blobs` (manifest + search index) → `POST trees` → `POST commits` → `PATCH refs/heads/main`.
    The page and the sidebar can't get out of sync.
 
+A **Markdown** file (`.md`, alone or in a folder/.zip with its images) takes the same path: `mdpage.js` converts it to a page
+written in the hub (section 6e) before the asset inlining, the dialog hides the import mode and scripts settings, and it is
+saved with `importMode: "authored"`, so it opens in the block editor afterwards. Title from a leading `# Heading` or
+front matter (`title`, `source`, `tags`); GitHub alerts become panels. The `.md` itself isn't kept, only the page.
+
 Size limits: the GitHub blob API takes files up to 100 MB. Reads use `Accept: application/vnd.github.raw+json`, so 1 MB+ files work.
 Uploads over about 25 MB get a warning.
 
